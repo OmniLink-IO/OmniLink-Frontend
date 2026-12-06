@@ -33,7 +33,7 @@ function Landing() {
                         aria-labelledby="landing-heading"
                     >
                         <h1 id="landing-heading" className="landing-title">
-                            OmniDrop
+                            OmniLink
                         </h1>
                         <p className="landing-intro">
                             Provides features for uploading and managing files, and allows you to share files with others.

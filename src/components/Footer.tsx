@@ -6,7 +6,7 @@ function Footer() {
             <div className="footer-inner">
                 <div className="footer-bottom">
                     <p className="footer-copyright">
-                        &copy; {year} File Share. All rights reserved.
+                        &copy; {year} OmniLink. All rights reserved.
                     </p>
                 </div>
             </div>

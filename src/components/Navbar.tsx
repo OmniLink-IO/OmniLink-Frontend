@@ -11,7 +11,7 @@ function Navbar({ profile, theme, toggleTheme }: NavbarProps) {
             <div className="navbar-inner">
                 <a href="/" className="navbar-brand">
                     <img src={icon} className="navbar-icon" />
-                    OmniDrop
+                    OmniLink
                 </a>
 
                 <div className="navbar-actions">
