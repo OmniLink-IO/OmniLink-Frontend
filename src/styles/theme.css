@@ -1,51 +1,55 @@
 /* ==========================================================================
-   Theme Variables (淺色預設 / 深色覆寫 / 系統自動偵測)
+   Alpine Vault — 全域設計系統與共用組件樣式
    ========================================================================== */
 
 :root,
 [data-theme="light"] {
   /* 背景與遮罩 */
   --bg-image: url('../assets/bg-light.jpg');
-  --bg-overlay: rgba(255, 255, 255, 0.18);
+  --bg-overlay: rgba(255, 255, 255, 0.22);
   --bg-base: #FFFFFF;
 
-  /* 表面與毛玻璃 */
+  /* 表面層級（由淺到深，避免所有區塊同一種陰影） */
   --surface: #F2F4F5;
-  --surface-glass: rgba(242, 244, 245, 0.78);
-  --surface-subtle: rgba(255, 255, 255, 0.65);
+  --surface-glass: rgba(242, 244, 245, 0.82);
+  --surface-subtle: rgba(255, 255, 255, 0.68);
   --surface-hover: rgba(74, 107, 124, 0.08);
 
   /* 主色與文字 */
   --primary: #4A6B7C;
   --primary-fg: #FFFFFF;
   --text: #23272A;
-  --text-muted: #767B7E;
+  --text-muted: #646A6E;
 
   /* 邊框與陰影 */
-  --border: rgba(255, 255, 255, 0.7);
-  --border-subtle: rgba(118, 123, 126, 0.3);
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  --border: rgba(255, 255, 255, 0.72);
+  --border-subtle: rgba(35, 39, 42, 0.14);
+  --shadow: 0 12px 36px rgba(0, 0, 0, 0.08);
 
-  /* 狀態色（上傳進度 / 成功 / 警告 / 錯誤） */
-  --status-success: #2E7D5B;
-  --status-warning: #B87A1E;
-  --status-error: #C24141;
+  /* 狀態語意色 */
+  --status-success: #246B4D;
+  --status-warning: #9A6314;
+  --status-error: #B43232;
 
-  /* 圓角與動畫 */
-  --radius-sm: 8px;
-  --radius-md: 12px;
+  /* 字體與尺度 */
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* 漸進式圓角（外大內小，建立層級） */
+  --radius-sm: 6px;
+  --radius-md: 10px;
   --radius-lg: 16px;
-  --transition: 0.2s ease;
+  --transition: 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-theme="dark"] {
   --bg-image: url('../assets/bg_dark.jpg');
-  --bg-overlay: rgba(10, 10, 11, 0.38);
+  --bg-overlay: rgba(10, 10, 11, 0.42);
   --bg-base: #0A0A0B;
 
   --surface: #1C1C1E;
-  --surface-glass: rgba(28, 28, 30, 0.72);
-  --surface-subtle: rgba(10, 10, 11, 0.55);
+  --surface-glass: rgba(28, 28, 30, 0.74);
+  --surface-subtle: rgba(10, 10, 11, 0.52);
   --surface-hover: rgba(255, 255, 255, 0.08);
 
   --primary: #FFFFFF;
@@ -54,8 +58,8 @@
   --text-muted: #A3A3A3;
 
   --border: rgba(255, 255, 255, 0.16);
-  --border-subtle: rgba(255, 255, 255, 0.22);
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --border-subtle: rgba(255, 255, 255, 0.16);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
 
   --status-success: #4ADE80;
   --status-warning: #FBBF24;
@@ -65,12 +69,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg-image: url('../assets/bg_dark.jpg');
-    --bg-overlay: rgba(10, 10, 11, 0.38);
+    --bg-overlay: rgba(10, 10, 11, 0.42);
     --bg-base: #0A0A0B;
 
     --surface: #1C1C1E;
-    --surface-glass: rgba(28, 28, 30, 0.72);
-    --surface-subtle: rgba(10, 10, 11, 0.55);
+    --surface-glass: rgba(28, 28, 30, 0.74);
+    --surface-subtle: rgba(10, 10, 11, 0.52);
     --surface-hover: rgba(255, 255, 255, 0.08);
 
     --primary: #FFFFFF;
@@ -79,8 +83,8 @@
     --text-muted: #A3A3A3;
 
     --border: rgba(255, 255, 255, 0.16);
-    --border-subtle: rgba(255, 255, 255, 0.22);
-    --shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    --border-subtle: rgba(255, 255, 255, 0.16);
+    --shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
 
     --status-success: #4ADE80;
     --status-warning: #FBBF24;
@@ -89,7 +93,7 @@
 }
 
 /* ==========================================================================
-   Base Reset
+   Base Reset & Accessibility
    ========================================================================== */
 
 *,
@@ -102,120 +106,140 @@ body {
   margin: 0;
   background-color: var(--bg-base);
   color: var(--text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    sans-serif;
-  line-height: 1.5;
+  font-family: var(--font-sans);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
 /* ==========================================================================
-   全域通用組件樣式
+   Layout & Background Shells
    ========================================================================== */
 
-/* 背景與遮罩 */
 .theme-bg {
   background-image: var(--bg-image);
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
 }
 
 .theme-overlay {
   background-color: var(--bg-overlay);
 }
 
-/* 毛玻璃卡片容器 */
+.page-container {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ==========================================================================
+   Surface Containers (外層毛玻璃 vs 內層實底線框)
+   ========================================================================== */
+
 .glass-card {
   background: var(--surface-glass);
   border: 1px solid var(--border);
   color: var(--text);
   box-shadow: var(--shadow);
   border-radius: var(--radius-lg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
-/* 一般實底面板 */
 .surface-panel {
-  background: var(--surface);
+  background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
   color: var(--text);
   border-radius: var(--radius-md);
 }
 
-/* 檔案拖曳上傳區 */
-.dropzone {
-  background: var(--surface-subtle);
-  border: 1.5px dashed var(--primary);
-  border-radius: var(--radius-md);
-  padding: 24px;
-  text-align: center;
-  transition: background-color var(--transition), border-color var(--transition);
-}
+/* ==========================================================================
+   Buttons (統一基礎 .btn，避免選擇器權重衝突)
+   ========================================================================== */
 
-.dropzone:hover,
-.dropzone.is-dragging {
-  background: var(--surface-hover);
-}
-
-/* 按鈕系統 */
-.btn,
-.btn-primary,
-.btn-secondary,
-.btn-ghost {
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border-radius: var(--radius-sm);
-  padding: 8px 20px;
+  padding: 8px 16px;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
+  border: 1px solid transparent;
   transition: opacity var(--transition), background-color var(--transition),
     border-color var(--transition);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .btn-primary {
   background: var(--primary);
   color: var(--primary-fg);
-  border: 1px solid transparent;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   opacity: 0.88;
 }
 
 .btn-secondary {
   background: var(--surface-subtle);
   color: var(--text);
-  border: 1px solid var(--border-subtle);
+  border-color: var(--border-subtle);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background: var(--surface-hover);
 }
 
 .btn-ghost {
   background: transparent;
   color: var(--text);
-  border: 1px solid transparent;
 }
 
-.btn-ghost:hover {
+.btn-ghost:hover:not(:disabled) {
   background: var(--surface-hover);
 }
 
-/* 輸入框 */
+/* ==========================================================================
+   Form & Upload Components
+   ========================================================================== */
+
 .input-field {
   width: 100%;
-  padding: 10px 14px;
+  padding: 9px 12px;
+  font-family: inherit;
   font-size: 14px;
   color: var(--text);
   background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  outline: none;
-  transition: border-color var(--transition);
+  transition: border-color var(--transition), background-color var(--transition);
 }
 
 .input-field::placeholder {
@@ -226,16 +250,85 @@ body {
   border-color: var(--primary);
 }
 
-/* 頁面容器 */
-.page-container {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 24px;
-  min-height: 100vh;
+.dropzone {
+  background: var(--surface-subtle);
+  border: 1.5px dashed var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 28px 20px;
+  text-align: center;
+  transition: background-color var(--transition), border-color var(--transition);
 }
 
-/* 輔助文字 */
+.dropzone:hover,
+.dropzone.is-dragging {
+  background: var(--surface-hover);
+  border-color: var(--primary);
+}
+
+/* 檔案列表項目與進度條 */
+.file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+}
+
+.progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  transition: width var(--transition);
+}
+
+/* ==========================================================================
+   Typography & Status Helpers
+   ========================================================================== */
+
 .text-muted {
   color: var(--text-muted);
+}
+
+.text-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.status-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-success {
+  color: var(--status-success);
+}
+
+.status-warning {
+  color: var(--status-warning);
+}
+
+.status-error {
+  color: var(--status-error);
 }
