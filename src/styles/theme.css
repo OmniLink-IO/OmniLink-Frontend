@@ -1,0 +1,241 @@
+/* ==========================================================================
+   Theme Variables (淺色預設 / 深色覆寫 / 系統自動偵測)
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  /* 背景與遮罩 */
+  --bg-image: url('../assets/bg-light.jpg');
+  --bg-overlay: rgba(255, 255, 255, 0.18);
+  --bg-base: #FFFFFF;
+
+  /* 表面與毛玻璃 */
+  --surface: #F2F4F5;
+  --surface-glass: rgba(242, 244, 245, 0.78);
+  --surface-subtle: rgba(255, 255, 255, 0.65);
+  --surface-hover: rgba(74, 107, 124, 0.08);
+
+  /* 主色與文字 */
+  --primary: #4A6B7C;
+  --primary-fg: #FFFFFF;
+  --text: #23272A;
+  --text-muted: #767B7E;
+
+  /* 邊框與陰影 */
+  --border: rgba(255, 255, 255, 0.7);
+  --border-subtle: rgba(118, 123, 126, 0.3);
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+
+  /* 狀態色（上傳進度 / 成功 / 警告 / 錯誤） */
+  --status-success: #2E7D5B;
+  --status-warning: #B87A1E;
+  --status-error: #C24141;
+
+  /* 圓角與動畫 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --transition: 0.2s ease;
+}
+
+[data-theme="dark"] {
+  --bg-image: url('../assets/bg_dark.jpg');
+  --bg-overlay: rgba(10, 10, 11, 0.38);
+  --bg-base: #0A0A0B;
+
+  --surface: #1C1C1E;
+  --surface-glass: rgba(28, 28, 30, 0.72);
+  --surface-subtle: rgba(10, 10, 11, 0.55);
+  --surface-hover: rgba(255, 255, 255, 0.08);
+
+  --primary: #FFFFFF;
+  --primary-fg: #0A0A0B;
+  --text: #FFFFFF;
+  --text-muted: #A3A3A3;
+
+  --border: rgba(255, 255, 255, 0.16);
+  --border-subtle: rgba(255, 255, 255, 0.22);
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+
+  --status-success: #4ADE80;
+  --status-warning: #FBBF24;
+  --status-error: #F87171;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-image: url('../assets/bg_dark.jpg');
+    --bg-overlay: rgba(10, 10, 11, 0.38);
+    --bg-base: #0A0A0B;
+
+    --surface: #1C1C1E;
+    --surface-glass: rgba(28, 28, 30, 0.72);
+    --surface-subtle: rgba(10, 10, 11, 0.55);
+    --surface-hover: rgba(255, 255, 255, 0.08);
+
+    --primary: #FFFFFF;
+    --primary-fg: #0A0A0B;
+    --text: #FFFFFF;
+    --text-muted: #A3A3A3;
+
+    --border: rgba(255, 255, 255, 0.16);
+    --border-subtle: rgba(255, 255, 255, 0.22);
+    --shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+
+    --status-success: #4ADE80;
+    --status-warning: #FBBF24;
+    --status-error: #F87171;
+  }
+}
+
+/* ==========================================================================
+   Base Reset
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-base);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   全域通用組件樣式
+   ========================================================================== */
+
+/* 背景與遮罩 */
+.theme-bg {
+  background-image: var(--bg-image);
+  background-size: cover;
+  background-position: center;
+}
+
+.theme-overlay {
+  background-color: var(--bg-overlay);
+}
+
+/* 毛玻璃卡片容器 */
+.glass-card {
+  background: var(--surface-glass);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* 一般實底面板 */
+.surface-panel {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text);
+  border-radius: var(--radius-md);
+}
+
+/* 檔案拖曳上傳區 */
+.dropzone {
+  background: var(--surface-subtle);
+  border: 1.5px dashed var(--primary);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  text-align: center;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.dropzone:hover,
+.dropzone.is-dragging {
+  background: var(--surface-hover);
+}
+
+/* 按鈕系統 */
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius-sm);
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--transition), background-color var(--transition),
+    border-color var(--transition);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: 1px solid transparent;
+}
+
+.btn-primary:hover {
+  opacity: 0.88;
+}
+
+.btn-secondary {
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border-subtle);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-hover);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+}
+
+.btn-ghost:hover {
+  background: var(--surface-hover);
+}
+
+/* 輸入框 */
+.input-field {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color var(--transition);
+}
+
+.input-field::placeholder {
+  color: var(--text-muted);
+}
+
+.input-field:focus {
+  border-color: var(--primary);
+}
+
+/* 頁面容器 */
+.page-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+/* 輔助文字 */
+.text-muted {
+  color: var(--text-muted);
+}
