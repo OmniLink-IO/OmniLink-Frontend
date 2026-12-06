@@ -47,24 +47,26 @@
 .landing-hero::before {
   content: '';
   position: absolute;
-  inset: -44px -64px;
+  inset: -72px -96px;
   z-index: 0;
   pointer-events: none;
   background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(16px) saturate(125%);
-  -webkit-backdrop-filter: blur(16px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
   mask-image: radial-gradient(
-    ellipse 68% 66% at 50% 50%,
+    ellipse closest-side at 50% 50%,
     #000 0%,
-    rgba(0, 0, 0, 0.72) 46%,
-    rgba(0, 0, 0, 0.2) 74%,
+    rgba(0, 0, 0, 0.78) 38%,
+    rgba(0, 0, 0, 0.3) 68%,
+    rgba(0, 0, 0, 0.05) 86%,
     transparent 100%
   );
   -webkit-mask-image: radial-gradient(
-    ellipse 68% 66% at 50% 50%,
+    ellipse closest-side at 50% 50%,
     #000 0%,
-    rgba(0, 0, 0, 0.72) 46%,
-    rgba(0, 0, 0, 0.2) 74%,
+    rgba(0, 0, 0, 0.78) 38%,
+    rgba(0, 0, 0, 0.3) 68%,
+    rgba(0, 0, 0, 0.05) 86%,
     transparent 100%
   );
 }
