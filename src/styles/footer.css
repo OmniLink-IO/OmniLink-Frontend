@@ -1,0 +1,41 @@
+/* ==========================================================================
+   Footer — 頁尾（與 navbar.css、sidebar.css 統一的毛玻璃細線風格）
+   ========================================================================== */
+
+.footer {
+    width: 100%;
+    margin-top: auto;
+    flex-shrink: 0;
+    background: var(--surface-glass);
+    border-top: 1px solid var(--border-subtle);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    color: var(--text);
+}
+
+.footer-inner {
+    width: 100%;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 16px 24px;
+}
+
+.footer-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.footer-copyright {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+    .footer-inner {
+        padding: 14px 16px;
+    }
+}

@@ -1,14 +1,25 @@
 import { createBrowserRouter } from "react-router";
 import App from "../App";
+import Landing from "../pages/Landing";
+import Login from "../components/Login";
+import Example from "../pages/Example";
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <App />,
+    element: <Landing />,
+  },
+  {
+    path: "/login",
+    element: <Login />,
   },
   {
     path: "/dashboard",
-    element: <div>Dasboard</div>,
+    element: <App />,
+  },
+  {
+    path: "/example",
+    element: <Example />,
   },
 ]);
 

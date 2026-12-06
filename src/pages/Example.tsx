@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import defaultAvatar from '../assets/default_avatar.png'
 
 export function Example() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
@@ -12,6 +13,40 @@ export function Example() {
   return (
     <div className="theme-bg" data-theme={theme}>
       <div className="theme-overlay">
+        {/* 頂部導覽列：來自 navbar.css */}
+        <nav className="navbar">
+          <div className="navbar-inner">
+            <a href="#top" className="navbar-brand">
+              Alpine Vault
+            </a>
+            <div className="navbar-nav">
+              <a href="#upload" className="navbar-link is-active">
+                檔案上傳
+              </a>
+              <a href="#files" className="navbar-link">
+                我的檔案
+              </a>
+              <a href="#shared" className="navbar-link">
+                已分享
+              </a>
+            </div>
+            <div className="navbar-actions">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={toggleTheme}
+              >
+                {theme === 'light' ? '深色模式' : '淺色模式'}
+              </button>
+              <img
+                src={defaultAvatar}
+                alt="使用者頭像"
+                className="navbar-avatar"
+              />
+            </div>
+          </div>
+        </nav>
+
         <main className="page-container">
           {/* 單一焦點主控台：外層毛玻璃，內層以細線邊框與漸進圓角區分層次 */}
           <section className="glass-card" style={{ padding: '28px' }}>

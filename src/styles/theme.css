@@ -1,5 +1,15 @@
+@import './navbar.css';
+@import './card.css';
+@import './button.css';
+@import './progress.css';
+@import './sidebar.css';
+@import './footer.css';
+@import './login-layout.css';
+@import './landing.css';
+
+
 /* ==========================================================================
-   Alpine Vault — 全域設計系統與共用組件樣式
+   Alpine Vault — 全域主題變數與基礎設定
    ========================================================================== */
 
 :root,
@@ -9,7 +19,7 @@
   --bg-overlay: rgba(255, 255, 255, 0.22);
   --bg-base: #FFFFFF;
 
-  /* 表面層級（由淺到深，避免所有區塊同一種陰影） */
+  /* 表面層級 */
   --surface: #F2F4F5;
   --surface-glass: rgba(242, 244, 245, 0.82);
   --surface-subtle: rgba(255, 255, 255, 0.68);
@@ -35,7 +45,7 @@
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* 漸進式圓角（外大內小，建立層級） */
+  /* 漸進式圓角 */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
@@ -117,6 +127,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -134,166 +145,29 @@ body {
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
+  min-height: 100vh;
 }
 
 .theme-overlay {
   background-color: var(--bg-overlay);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 
 .page-container {
   width: 100%;
-  max-width: 880px;
+  /* max-width: 1000px; */
   margin: 0 auto;
   padding: 32px 24px;
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
 /* ==========================================================================
-   Surface Containers (外層毛玻璃 vs 內層實底線框)
-   ========================================================================== */
-
-.glass-card {
-  background: var(--surface-glass);
-  border: 1px solid var(--border);
-  color: var(--text);
-  box-shadow: var(--shadow);
-  border-radius: var(--radius-lg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-.surface-panel {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  color: var(--text);
-  border-radius: var(--radius-md);
-}
-
-/* ==========================================================================
-   Buttons (統一基礎 .btn，避免選擇器權重衝突)
-   ========================================================================== */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: var(--radius-sm);
-  padding: 8px 16px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.25;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: opacity var(--transition), background-color var(--transition),
-    border-color var(--transition);
-}
-
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: var(--primary);
-  color: var(--primary-fg);
-}
-
-.btn-primary:hover:not(:disabled) {
-  opacity: 0.88;
-}
-
-.btn-secondary {
-  background: var(--surface-subtle);
-  color: var(--text);
-  border-color: var(--border-subtle);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.btn-ghost {
-  background: transparent;
-  color: var(--text);
-}
-
-.btn-ghost:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-/* ==========================================================================
-   Form & Upload Components
-   ========================================================================== */
-
-.input-field {
-  width: 100%;
-  padding: 9px 12px;
-  font-family: inherit;
-  font-size: 14px;
-  color: var(--text);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  transition: border-color var(--transition), background-color var(--transition);
-}
-
-.input-field::placeholder {
-  color: var(--text-muted);
-}
-
-.input-field:focus {
-  border-color: var(--primary);
-}
-
-.dropzone {
-  background: var(--surface-subtle);
-  border: 1.5px dashed var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 28px 20px;
-  text-align: center;
-  transition: background-color var(--transition), border-color var(--transition);
-}
-
-.dropzone:hover,
-.dropzone.is-dragging {
-  background: var(--surface-hover);
-  border-color: var(--primary);
-}
-
-/* 檔案列表項目與進度條 */
-.file-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-subtle);
-}
-
-.progress-track {
-  width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--border-subtle);
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--primary);
-  border-radius: 999px;
-  transition: width var(--transition);
-}
-
-/* ==========================================================================
-   Typography & Status Helpers
+   Typography Helpers
    ========================================================================== */
 
 .text-muted {
@@ -303,32 +177,4 @@ body {
 .text-mono {
   font-family: var(--font-mono);
   font-size: 13px;
-}
-
-.status-dot {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.status-dot::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.status-success {
-  color: var(--status-success);
-}
-
-.status-warning {
-  color: var(--status-warning);
-}
-
-.status-error {
-  color: var(--status-error);
 }

@@ -1,0 +1,245 @@
+/* ==========================================================================
+   Login Layout — 50/50 滿版對切（左側透光毛玻璃平滑融合至右側主題背景）
+   ========================================================================== */
+
+.theme-overlay.login-page {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+/* 左半部：以 ::before 承載毛玻璃與平滑羽化遮罩，消除 50/50 斷層 */
+.login-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 32px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.login-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 -140px;
+  z-index: 0;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  mask-image: linear-gradient(
+    to left,
+    #000 0%,
+    #000 76%,
+    rgba(0, 0, 0, 0.65) 87%,
+    rgba(0, 0, 0, 0.2) 95%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to left,
+    #000 0%,
+    #000 76%,
+    rgba(0, 0, 0, 0.65) 87%,
+    rgba(0, 0, 0, 0.2) 95%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .login-panel::before {
+  background: rgba(18, 18, 20, 0.44);
+}
+
+.login-topbar,
+.login-form-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+.login-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.login-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-left: -10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--transition), opacity var(--transition);
+}
+
+.login-back-link:hover {
+  background: var(--surface-hover);
+}
+
+.login-form-wrap {
+  width: 100%;
+  max-width: 380px;
+  margin: auto;
+  padding: 36px 0;
+}
+
+.login-header {
+  margin-bottom: 28px;
+}
+
+.login-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.login-subtitle {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.login-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-password-input {
+  padding-right: 64px;
+}
+
+.login-password-toggle {
+  position: absolute;
+  right: 6px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--transition), background-color var(--transition);
+}
+
+.login-password-toggle:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.login-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.login-checkbox input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.login-link {
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+  transition: opacity var(--transition);
+}
+
+.login-link:hover {
+  text-decoration: underline;
+}
+
+.login-submit {
+  width: 100%;
+  padding: 10px 16px;
+  margin-top: 4px;
+}
+
+.login-footer-note {
+  margin: 22px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+/* 右半部：透出主題背景 */
+.login-backdrop {
+  width: 100%;
+}
+
+/* 響應式：窄螢幕改為單欄全寬 */
+@media (max-width: 860px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .login-panel {
+    padding: 20px;
+  }
+
+  .login-panel::before {
+    inset: 0;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .login-backdrop {
+    display: none;
+  }
+
+  .login-form-wrap {
+    padding: 28px 0;
+  }
+}

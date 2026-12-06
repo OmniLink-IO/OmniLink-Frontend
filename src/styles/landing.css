@@ -1,0 +1,158 @@
+/* ==========================================================================
+   Landing Page — OmniDrop 系統特點卡片頁（Footer 固定於容器底部）
+   ========================================================================== */
+
+.landing-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+.landing-shell .footer {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.landing-main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 40px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+
+/* 主標題與簡介（正中間，柔霧毛玻璃羽化融入背景，無硬框斷層） */
+.landing-hero {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  padding: 40px 36px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.landing-hero::before {
+  content: '';
+  position: absolute;
+  inset: -44px -64px;
+  z-index: 0;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(16px) saturate(125%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+  mask-image: radial-gradient(
+    ellipse 68% 66% at 50% 50%,
+    #000 0%,
+    rgba(0, 0, 0, 0.72) 46%,
+    rgba(0, 0, 0, 0.2) 74%,
+    transparent 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 68% 66% at 50% 50%,
+    #000 0%,
+    rgba(0, 0, 0, 0.72) 46%,
+    rgba(0, 0, 0, 0.2) 74%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .landing-hero::before {
+  background: rgba(18, 18, 20, 0.46);
+}
+
+.landing-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.landing-title {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 2.85rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.landing-intro {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  max-width: 56ch;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.landing-actions a {
+  text-decoration: none;
+}
+
+/* 系統特點卡片格線 */
+.landing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.landing-card {
+  padding: 22px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.landing-card-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.landing-card-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+@media (max-width: 860px) {
+  .landing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .landing-main {
+    padding: 24px 16px 32px;
+  }
+
+  .landing-hero {
+    padding: 26px 20px;
+  }
+
+  .landing-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
