@@ -117,6 +117,9 @@ function Navbar({ profile, theme, toggleTheme }: NavbarProps) {
 
                     {isLoggedIn ? (
                         <>
+                            <Link to="/dashboard" className="btn btn-primary btn-sm">
+                                Dashboard
+                            </Link>
                             <div className="navbar-menu" ref={menuRef}>
                                 <button
                                     type="button"
@@ -143,7 +146,12 @@ function Navbar({ profile, theme, toggleTheme }: NavbarProps) {
                                                 {displayRole}
                                             </p>
                                         </div>
-                                        <Link to="/dashboard" className="navbar-dropdown-item">
+                                        <Link
+                                            to="/dashboard"
+                                            role="menuitem"
+                                            className="navbar-dropdown-item"
+                                            onClick={() => setMenuOpen(false)}
+                                        >
                                             Dashboard
                                         </Link>
                                         <button

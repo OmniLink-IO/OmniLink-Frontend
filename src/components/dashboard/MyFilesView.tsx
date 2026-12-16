@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    type DragEvent,
+    type SyntheticEvent,
+} from "react";
 import {
     CiFileOn,
     CiFolderOn,
@@ -7,21 +14,20 @@ import {
     CiTextAlignLeft,
 } from "react-icons/ci";
 import { ApiError, fileApi, folderApi } from "@/services/api";
-import type { FileItem, FileTreeData, FolderItem, FolderTreeNode } from "@/types/api";
+import type { FileItem, FileTreeData, FolderItem } from "@/types/api";
 import {
+    findFolderBreadcrumbPath,
     flattenFolderTree,
     formatBytes,
     getApiErrorMessage,
     getFileExtension,
     splitFilename,
+    type FolderCrumb,
 } from "@/utils/fileHelpers";
 
-type ViewMode = "grid" | "list" | "tree";
-
-interface BreadcrumbItem {
-    id: number | null;
-    name: string;
-}
+type DragPayload =
+    | { kind: "file"; id: number; name: string }
+    | { kind: "folder"; id: number; name: string };
 
 type ModalState =
     | { type: "new-folder" }
@@ -33,8 +39,15 @@ type ModalState =
     | { type: "delete-file"; file: FileItem }
     | null;
 
+export interface TargetLocation {
+    folderId: number | null;
+    highlightFileId: number | null;
+    nonce: number;
+}
+
 interface MyFilesViewProps {
     refreshKey: number;
+    targetLocation: TargetLocation | null;
     onDataMutated: () => void;
     onRequestUpload: (folderId: number | null) => void;
     onUnauthorized: () => void;
@@ -53,12 +66,12 @@ function renderFileIcon(filename: string) {
 
 function MyFilesView({
     refreshKey,
+    targetLocation,
     onDataMutated,
     onRequestUpload,
     onUnauthorized,
 }: MyFilesViewProps) {
-    const [viewMode, setViewMode] = useState<ViewMode>("grid");
-    const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbItem[]>([
+    const [breadcrumbs, setBreadcrumbs] = useState<FolderCrumb[]>([
         { id: null, name: "My Drive" },
     ]);
     const [searchQuery, setSearchQuery] = useState("");
@@ -66,11 +79,14 @@ function MyFilesView({
     const [folders, setFolders] = useState<FolderItem[]>([]);
     const [files, setFiles] = useState<FileItem[]>([]);
     const [treeData, setTreeData] = useState<FileTreeData | null>(null);
-    const [expandedIds, setExpandedIds] = useState<Set<number>>(() => new Set());
 
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+    const [highlightedFileId, setHighlightedFileId] = useState<number | null>(null);
+    const [dragItem, setDragItem] = useState<DragPayload | null>(null);
+    const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
 
     const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
     const [modal, setModal] = useState<ModalState>(null);
@@ -103,36 +119,53 @@ function MyFilesView({
         [currentFolderId, onUnauthorized]
     );
 
-    const loadTree = useCallback(
-        async (signal?: AbortSignal) => {
-            setLoading(true);
-            setErrorMessage(null);
-            try {
-                const data = await folderApi.tree(signal);
-                setTreeData(data);
-            } catch (err) {
-                if (err instanceof DOMException && err.name === "AbortError") return;
-                if (err instanceof ApiError && err.status === 401) {
-                    onUnauthorized();
-                    return;
-                }
-                setErrorMessage(getApiErrorMessage(err, "Failed to load file tree."));
-            } finally {
-                setLoading(false);
-            }
-        },
-        [onUnauthorized]
-    );
-
     useEffect(() => {
         const controller = new AbortController();
-        if (viewMode === "tree") {
-            loadTree(controller.signal);
-        } else {
-            loadCurrentFolder(controller.signal);
-        }
+        loadCurrentFolder(controller.signal);
         return () => controller.abort();
-    }, [viewMode, currentFolderId, refreshKey, loadCurrentFolder, loadTree]);
+    }, [currentFolderId, refreshKey, loadCurrentFolder]);
+
+    // Jump to a specific folder & highlight an uploaded file when requested
+    useEffect(() => {
+        if (!targetLocation) return;
+
+        let cancelled = false;
+        setSearchQuery("");
+        setHighlightedFileId(targetLocation.highlightFileId);
+
+        if (targetLocation.folderId === null) {
+            setBreadcrumbs([{ id: null, name: "My Drive" }]);
+        } else {
+            folderApi
+                .tree()
+                .then((tree) => {
+                    if (cancelled) return;
+                    setTreeData(tree);
+                    const trail = findFolderBreadcrumbPath(
+                        tree.folders,
+                        targetLocation.folderId
+                    );
+                    setBreadcrumbs(trail);
+                })
+                .catch((err) => {
+                    if (cancelled) return;
+                    if (err instanceof ApiError && err.status === 401) {
+                        onUnauthorized();
+                    }
+                });
+        }
+
+        const timer = window.setTimeout(() => {
+            setHighlightedFileId((prev) =>
+                prev === targetLocation.highlightFileId ? null : prev
+            );
+        }, 3500);
+
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    }, [targetLocation, onUnauthorized]);
 
     useEffect(() => {
         if (!openMenuKey) return;
@@ -179,18 +212,6 @@ function MyFilesView({
         setBreadcrumbs((prev) => prev.slice(0, index + 1));
     }
 
-    function toggleTreeNode(folderId: number) {
-        setExpandedIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(folderId)) {
-                next.delete(folderId);
-            } else {
-                next.add(folderId);
-            }
-            return next;
-        });
-    }
-
     async function ensureTreeLoadedForMove() {
         try {
             const data = await folderApi.tree();
@@ -234,6 +255,75 @@ function MyFilesView({
                 return;
             }
             setErrorMessage(getApiErrorMessage(err, "Failed to download file."));
+        }
+    }
+
+    /* ======================================================================
+       Drag-and-Drop Move (into folder card OR out onto parent breadcrumb)
+       ====================================================================== */
+
+    function handleDragStart(e: DragEvent, payload: DragPayload) {
+        setOpenMenuKey(null);
+        setDragItem(payload);
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("application/x-omnilink-item", JSON.stringify(payload));
+    }
+
+    function handleDragEnd() {
+        setDragItem(null);
+        setDropTargetKey(null);
+    }
+
+    function canDropOnto(targetFolderId: number | null): boolean {
+        if (!dragItem) return false;
+        if (targetFolderId === currentFolderId) return false;
+        if (dragItem.kind === "folder" && dragItem.id === targetFolderId) {
+            return false;
+        }
+        return true;
+    }
+
+    async function handleDropMove(
+        e: DragEvent,
+        targetFolderId: number | null,
+        targetFolderName: string
+    ) {
+        e.preventDefault();
+        setDropTargetKey(null);
+
+        let payload = dragItem;
+        if (!payload) {
+            try {
+                const raw = e.dataTransfer.getData("application/x-omnilink-item");
+                if (raw) payload = JSON.parse(raw) as DragPayload;
+            } catch {
+                payload = null;
+            }
+        }
+        setDragItem(null);
+
+        if (!payload) return;
+        if (targetFolderId === currentFolderId) return;
+        if (payload.kind === "folder" && payload.id === targetFolderId) return;
+
+        setErrorMessage(null);
+        setSuccessMessage(null);
+
+        try {
+            if (payload.kind === "file") {
+                await fileApi.update(payload.id, { folder_id: targetFolderId });
+            } else {
+                await folderApi.update(payload.id, { parent_id: targetFolderId });
+            }
+            setSuccessMessage(`Moved "${payload.name}" to ${targetFolderName}.`);
+            onDataMutated();
+            await loadCurrentFolder();
+        } catch (err) {
+            if (err instanceof ApiError && err.status === 401) {
+                onUnauthorized();
+                return;
+            }
+            setErrorMessage(getApiErrorMessage(err, `Failed to move "${payload.name}".`));
         }
     }
 
@@ -294,11 +384,7 @@ function MyFilesView({
 
             setModal(null);
             onDataMutated();
-            if (viewMode === "tree") {
-                await loadTree();
-            } else {
-                await loadCurrentFolder();
-            }
+            await loadCurrentFolder();
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 setModal(null);
@@ -425,130 +511,69 @@ function MyFilesView({
         );
     }
 
-    function renderTreeBranch(node: FolderTreeNode) {
-        const isExpanded = expandedIds.has(node.id);
-        return (
-            <li key={`tree-folder-${node.id}`}>
-                <div className="drive-tree-row">
-                    <button
-                        type="button"
-                        className="drive-tree-toggle"
-                        onClick={() => toggleTreeNode(node.id)}
-                        aria-expanded={isExpanded}
-                    >
-                        <span>{isExpanded ? "▾" : "▸"}</span>
-                        <CiFolderOn className="drive-folder-icon" aria-hidden="true" />
-                        <span className="drive-item-name">{node.name}</span>
-                    </button>
-                    {renderFolderMenu({ id: node.id, name: node.name })}
-                </div>
-                {isExpanded && (
-                    <ul className="drive-tree-children">
-                        {node.folders.map((child) => renderTreeBranch(child))}
-                        {node.files.map((file) => (
-                            <li key={`tree-file-${file.id}`}>
-                                <div className="drive-tree-row">
-                                    <div className="drive-list-main">
-                                        {renderFileIcon(file.filename)}
-                                        <span className="drive-item-name">
-                                            {file.filename}
-                                        </span>
-                                        <span className="text-mono text-muted">
-                                            {formatBytes(file.size)}
-                                        </span>
-                                    </div>
-                                    <div className="drive-list-actions">
-                                        <button
-                                            type="button"
-                                            className="btn btn-ghost btn-sm"
-                                            onClick={() => handleDownload(file)}
-                                        >
-                                            Download
-                                        </button>
-                                        {renderFileMenu(file)}
-                                    </div>
-                                </div>
-                            </li>
-                        ))}
-                        {node.folders.length === 0 && node.files.length === 0 && (
-                            <li className="text-muted" style={{ fontSize: "13px", padding: "4px 8px" }}>
-                                Empty folder
-                            </li>
-                        )}
-                    </ul>
-                )}
-            </li>
-        );
-    }
-
     return (
         <section className="glass-card dashboard-panel" aria-label="My Files">
             <div className="drive-toolbar">
                 <nav className="drive-breadcrumbs" aria-label="Folder path">
-                    {viewMode === "tree" ? (
-                        <span className="drive-crumb is-current">All Files (Tree)</span>
-                    ) : (
-                        breadcrumbs.map((crumb, index) => {
-                            const isCurrent = index === breadcrumbs.length - 1;
-                            return (
-                                <span
-                                    key={`${crumb.id ?? "root"}-${index}`}
-                                    style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+                    {breadcrumbs.map((crumb, index) => {
+                        const isCurrent = index === breadcrumbs.length - 1;
+                        const crumbKey = `crumb-${crumb.id ?? "root"}`;
+                        const isDroppable = !isCurrent && canDropOnto(crumb.id);
+                        return (
+                            <span
+                                key={`${crumb.id ?? "root"}-${index}`}
+                                style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "4px",
+                                }}
+                            >
+                                {index > 0 && (
+                                    <span className="drive-crumb-sep" aria-hidden="true">
+                                        /
+                                    </span>
+                                )}
+                                <button
+                                    type="button"
+                                    className={`drive-crumb ${
+                                        isCurrent ? "is-current" : ""
+                                    } ${
+                                        dropTargetKey === crumbKey ? "is-drop-target" : ""
+                                    }`}
+                                    disabled={isCurrent}
+                                    onClick={() => navigateBreadcrumb(index)}
+                                    onDragOver={(e) => {
+                                        if (!isDroppable) return;
+                                        e.preventDefault();
+                                        e.dataTransfer.dropEffect = "move";
+                                        setDropTargetKey(crumbKey);
+                                    }}
+                                    onDragLeave={() => {
+                                        if (dropTargetKey === crumbKey) {
+                                            setDropTargetKey(null);
+                                        }
+                                    }}
+                                    onDrop={(e) => {
+                                        if (!isDroppable) return;
+                                        handleDropMove(e, crumb.id, crumb.name);
+                                    }}
                                 >
-                                    {index > 0 && (
-                                        <span className="drive-crumb-sep" aria-hidden="true">
-                                            /
-                                        </span>
-                                    )}
-                                    <button
-                                        type="button"
-                                        className={`drive-crumb ${isCurrent ? "is-current" : ""}`}
-                                        disabled={isCurrent}
-                                        onClick={() => navigateBreadcrumb(index)}
-                                    >
-                                        {crumb.name}
-                                    </button>
-                                </span>
-                            );
-                        })
-                    )}
+                                    {crumb.name}
+                                </button>
+                            </span>
+                        );
+                    })}
                 </nav>
 
                 <div className="drive-controls">
-                    {viewMode !== "tree" && (
-                        <input
-                            type="search"
-                            className="input-field drive-search"
-                            placeholder="Filter in this folder..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            aria-label="Filter files and folders"
-                        />
-                    )}
-
-                    <div className="view-switcher" role="group" aria-label="View mode">
-                        <button
-                            type="button"
-                            className={`view-switch-btn ${viewMode === "grid" ? "is-active" : ""}`}
-                            onClick={() => setViewMode("grid")}
-                        >
-                            Grid
-                        </button>
-                        <button
-                            type="button"
-                            className={`view-switch-btn ${viewMode === "list" ? "is-active" : ""}`}
-                            onClick={() => setViewMode("list")}
-                        >
-                            List
-                        </button>
-                        <button
-                            type="button"
-                            className={`view-switch-btn ${viewMode === "tree" ? "is-active" : ""}`}
-                            onClick={() => setViewMode("tree")}
-                        >
-                            Tree
-                        </button>
-                    </div>
+                    <input
+                        type="search"
+                        className="input-field drive-search"
+                        placeholder="Filter in this folder..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        aria-label="Filter files and folders"
+                    />
 
                     <button
                         type="button"
@@ -568,6 +593,15 @@ function MyFilesView({
                     </button>
                 </div>
             </div>
+
+            {dragItem && (
+                <p className="drive-drag-hint" role="status">
+                    Dragging <strong>{dragItem.name}</strong> — drop onto a folder to move in
+                    {breadcrumbs.length > 1
+                        ? ", or drop onto a parent breadcrumb above to move out."
+                        : "."}
+                </p>
+            )}
 
             {errorMessage && (
                 <div className="dash-alert is-error" role="alert">
@@ -599,52 +633,6 @@ function MyFilesView({
                 <div className="drive-empty">
                     <p className="drive-empty-title">Loading your files...</p>
                 </div>
-            ) : viewMode === "tree" ? (
-                treeData &&
-                (treeData.folders.length > 0 || treeData.files.length > 0) ? (
-                    <ul className="drive-tree">
-                        {treeData.folders.map((folder) => renderTreeBranch(folder))}
-                        {treeData.files.map((file) => (
-                            <li key={`root-file-${file.id}`}>
-                                <div className="drive-tree-row">
-                                    <div className="drive-list-main">
-                                        {renderFileIcon(file.filename)}
-                                        <span className="drive-item-name">
-                                            {file.filename}
-                                        </span>
-                                        <span className="text-mono text-muted">
-                                            {formatBytes(file.size)}
-                                        </span>
-                                    </div>
-                                    <div className="drive-list-actions">
-                                        <button
-                                            type="button"
-                                            className="btn btn-ghost btn-sm"
-                                            onClick={() => handleDownload(file)}
-                                        >
-                                            Download
-                                        </button>
-                                        {renderFileMenu(file)}
-                                    </div>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <div className="drive-empty">
-                        <p className="drive-empty-title">No files or folders yet</p>
-                        <p className="drive-empty-desc">
-                            Create a folder or upload your first file to get started.
-                        </p>
-                        <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => onRequestUpload(null)}
-                        >
-                            Upload files
-                        </button>
-                    </div>
-                )
             ) : filteredFolders.length === 0 && filteredFiles.length === 0 ? (
                 <div className="drive-empty">
                     <p className="drive-empty-title">
@@ -674,33 +662,70 @@ function MyFilesView({
                         </div>
                     )}
                 </div>
-            ) : viewMode === "grid" ? (
+            ) : (
                 <>
                     {filteredFolders.length > 0 && (
                         <div>
                             <p className="drive-section-label">Folders</p>
                             <div className="drive-grid">
-                                {filteredFolders.map((folder) => (
-                                    <div
-                                        key={folder.id}
-                                        className="drive-card drive-card-folder"
-                                    >
-                                        <button
-                                            type="button"
-                                            className="drive-folder-trigger"
-                                            onClick={() => openFolder(folder)}
+                                {filteredFolders.map((folder) => {
+                                    const folderDropKey = `folder-drop-${folder.id}`;
+                                    const isBeingDragged =
+                                        dragItem?.kind === "folder" &&
+                                        dragItem.id === folder.id;
+                                    const isDroppable = canDropOnto(folder.id);
+                                    return (
+                                        <div
+                                            key={folder.id}
+                                            className={`drive-card drive-card-folder ${
+                                                isBeingDragged ? "is-dragging" : ""
+                                            } ${
+                                                dropTargetKey === folderDropKey
+                                                    ? "is-drop-target"
+                                                    : ""
+                                            }`}
+                                            draggable
+                                            onDragStart={(e) =>
+                                                handleDragStart(e, {
+                                                    kind: "folder",
+                                                    id: folder.id,
+                                                    name: folder.name,
+                                                })
+                                            }
+                                            onDragEnd={handleDragEnd}
+                                            onDragOver={(e) => {
+                                                if (!isDroppable) return;
+                                                e.preventDefault();
+                                                e.dataTransfer.dropEffect = "move";
+                                                setDropTargetKey(folderDropKey);
+                                            }}
+                                            onDragLeave={() => {
+                                                if (dropTargetKey === folderDropKey) {
+                                                    setDropTargetKey(null);
+                                                }
+                                            }}
+                                            onDrop={(e) => {
+                                                if (!isDroppable) return;
+                                                handleDropMove(e, folder.id, folder.name);
+                                            }}
                                         >
-                                            <CiFolderOn
-                                                className="drive-folder-icon"
-                                                aria-hidden="true"
-                                            />
-                                            <span className="drive-item-name">
-                                                {folder.name}
-                                            </span>
-                                        </button>
-                                        {renderFolderMenu(folder)}
-                                    </div>
-                                ))}
+                                            <button
+                                                type="button"
+                                                className="drive-folder-trigger"
+                                                onClick={() => openFolder(folder)}
+                                            >
+                                                <CiFolderOn
+                                                    className="drive-folder-icon"
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="drive-item-name">
+                                                    {folder.name}
+                                                </span>
+                                            </button>
+                                            {renderFolderMenu(folder)}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}
@@ -711,8 +736,26 @@ function MyFilesView({
                             <div className="drive-grid">
                                 {filteredFiles.map((file) => {
                                     const ext = getFileExtension(file.filename).replace(".", "");
+                                    const isBeingDragged =
+                                        dragItem?.kind === "file" &&
+                                        dragItem.id === file.id;
+                                    const isHighlighted = highlightedFileId === file.id;
                                     return (
-                                        <article key={file.id} className="drive-card">
+                                        <article
+                                            key={file.id}
+                                            className={`drive-card ${
+                                                isBeingDragged ? "is-dragging" : ""
+                                            } ${isHighlighted ? "is-highlighted" : ""}`}
+                                            draggable
+                                            onDragStart={(e) =>
+                                                handleDragStart(e, {
+                                                    kind: "file",
+                                                    id: file.id,
+                                                    name: file.filename,
+                                                })
+                                            }
+                                            onDragEnd={handleDragEnd}
+                                        >
                                             <div className="drive-file-preview">
                                                 {renderFileIcon(file.filename)}
                                                 {ext && (
@@ -742,51 +785,6 @@ function MyFilesView({
                         </div>
                     )}
                 </>
-            ) : (
-                <div className="drive-list">
-                    {filteredFolders.map((folder) => (
-                        <div key={`list-folder-${folder.id}`} className="drive-list-row">
-                            <button
-                                type="button"
-                                className="drive-folder-trigger"
-                                onClick={() => openFolder(folder)}
-                            >
-                                <CiFolderOn
-                                    className="drive-folder-icon"
-                                    aria-hidden="true"
-                                />
-                                <span className="drive-item-name">{folder.name}</span>
-                            </button>
-                            <div className="drive-list-actions">
-                                <span className="text-muted" style={{ fontSize: "12.5px" }}>
-                                    Folder
-                                </span>
-                                {renderFolderMenu(folder)}
-                            </div>
-                        </div>
-                    ))}
-                    {filteredFiles.map((file) => (
-                        <div key={`list-file-${file.id}`} className="drive-list-row">
-                            <div className="drive-list-main">
-                                {renderFileIcon(file.filename)}
-                                <span className="drive-item-name">{file.filename}</span>
-                            </div>
-                            <div className="drive-list-actions">
-                                <span className="text-mono text-muted">
-                                    {formatBytes(file.size)}
-                                </span>
-                                <button
-                                    type="button"
-                                    className="btn btn-ghost btn-sm"
-                                    onClick={() => handleDownload(file)}
-                                >
-                                    Download
-                                </button>
-                                {renderFileMenu(file)}
-                            </div>
-                        </div>
-                    ))}
-                </div>
             )}
 
             {modal && (

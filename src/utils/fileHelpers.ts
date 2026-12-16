@@ -93,6 +93,36 @@ export function flattenFolderTree(
     return result;
 }
 
+export interface FolderCrumb {
+    id: number | null;
+    name: string;
+}
+
+export function findFolderBreadcrumbPath(
+    folders: FolderTreeNode[],
+    targetFolderId: number | null
+): FolderCrumb[] {
+    const root: FolderCrumb = { id: null, name: "My Drive" };
+    if (targetFolderId === null) return [root];
+
+    function search(
+        nodes: FolderTreeNode[],
+        trail: FolderCrumb[]
+    ): FolderCrumb[] | null {
+        for (const node of nodes) {
+            const nextTrail = [...trail, { id: node.id, name: node.name }];
+            if (node.id === targetFolderId) {
+                return nextTrail;
+            }
+            const found = search(node.folders, nextTrail);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    return search(folders, [root]) ?? [root];
+}
+
 export function getApiErrorMessage(err: unknown, fallback: string): string {
     if (err instanceof ApiError) {
         switch (err.status) {

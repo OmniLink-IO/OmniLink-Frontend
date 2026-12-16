@@ -3,7 +3,9 @@ import { useNavigate } from "react-router";
 import { CiDark, CiLight } from "react-icons/ci";
 import defaultAvatar from "@/assets/default_avatar.png";
 import Sidebar from "@/components/Sidebar";
-import MyFilesView from "@/components/dashboard/MyFilesView";
+import MyFilesView, {
+    type TargetLocation,
+} from "@/components/dashboard/MyFilesView";
 import UploadView from "@/components/dashboard/UploadView";
 import SharedView from "@/components/dashboard/SharedView";
 import SettingsView from "@/components/dashboard/SettingsView";
@@ -37,6 +39,8 @@ function Dashboard() {
     const [uploadTargetFolderId, setUploadTargetFolderId] = useState<number | null>(
         null
     );
+    const [filesTargetLocation, setFilesTargetLocation] =
+        useState<TargetLocation | null>(null);
     const [user, setUser] = useState<AuthUser | null>(null);
     const [authError, setAuthError] = useState<string | null>(null);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -105,6 +109,15 @@ function Dashboard() {
     function handleRequestUpload(folderId: number | null) {
         setUploadTargetFolderId(folderId);
         setActiveTab("upload");
+    }
+
+    function handleOpenUploadedFile(folderId: number | null, fileId: number) {
+        setFilesTargetLocation({
+            folderId,
+            highlightFileId: fileId,
+            nonce: Date.now(),
+        });
+        setActiveTab("files");
     }
 
     const profile: ProfileProps = {
@@ -191,6 +204,7 @@ function Dashboard() {
                             {activeTab === "files" && (
                                 <MyFilesView
                                     refreshKey={refreshKey}
+                                    targetLocation={filesTargetLocation}
                                     onDataMutated={handleDataMutated}
                                     onRequestUpload={handleRequestUpload}
                                     onUnauthorized={handleUnauthorized}
@@ -201,6 +215,7 @@ function Dashboard() {
                                 <UploadView
                                     initialFolderId={uploadTargetFolderId}
                                     onUploadComplete={handleDataMutated}
+                                    onOpenUploadedFile={handleOpenUploadedFile}
                                     onUnauthorized={handleUnauthorized}
                                 />
                             )}

@@ -16,17 +16,22 @@ interface QueueEntry {
     progress: number;
     status: "uploading" | "success" | "error";
     error?: string;
+    uploadedFileId?: number;
+    folderId: number | null;
+    folderPath: string;
 }
 
 interface UploadViewProps {
     initialFolderId: number | null;
     onUploadComplete: () => void;
+    onOpenUploadedFile: (folderId: number | null, fileId: number) => void;
     onUnauthorized: () => void;
 }
 
 function UploadView({
     initialFolderId,
     onUploadComplete,
+    onOpenUploadedFile,
     onUnauthorized,
 }: UploadViewProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -74,6 +79,9 @@ function UploadView({
 
         const destinationId =
             targetFolderId === "" ? null : Number(targetFolderId);
+        const destinationPath =
+            folderOptions.find((opt) => opt.id === destinationId)?.path ??
+            "My Drive";
 
         for (const file of selected) {
             const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -88,6 +96,8 @@ function UploadView({
                         progress: 0,
                         status: "error",
                         error: validationError,
+                        folderId: destinationId,
+                        folderPath: destinationPath,
                     },
                     ...prev,
                 ]);
@@ -101,23 +111,36 @@ function UploadView({
                     size: file.size,
                     progress: 0,
                     status: "uploading",
+                    folderId: destinationId,
+                    folderPath: destinationPath,
                 },
                 ...prev,
             ]);
 
             try {
-                await fileApi.upload(file, destinationId, (percent) => {
-                    setQueue((prev) =>
-                        prev.map((item) =>
-                            item.id === entryId ? { ...item, progress: percent } : item
-                        )
-                    );
-                });
+                const uploaded = await fileApi.upload(
+                    file,
+                    destinationId,
+                    (percent) => {
+                        setQueue((prev) =>
+                            prev.map((item) =>
+                                item.id === entryId
+                                    ? { ...item, progress: percent }
+                                    : item
+                            )
+                        );
+                    }
+                );
 
                 setQueue((prev) =>
                     prev.map((item) =>
                         item.id === entryId
-                            ? { ...item, progress: 100, status: "success" }
+                            ? {
+                                  ...item,
+                                  progress: 100,
+                                  status: "success",
+                                  uploadedFileId: uploaded.id,
+                              }
                             : item
                     )
                 );
@@ -263,61 +286,110 @@ function UploadView({
                     </div>
 
                     <div className="upload-queue">
-                        {queue.map((item) => (
-                            <div key={item.id} className="upload-queue-row">
-                                <div className="upload-queue-top">
-                                    <div style={{ minWidth: 0 }}>
-                                        <span
-                                            className="drive-file-title"
-                                            style={{ display: "block" }}
-                                        >
-                                            {item.name}
-                                        </span>
-                                        <span className="drive-file-size">
-                                            {formatBytes(item.size)}
-                                        </span>
+                        {queue.map((item) => {
+                            const canOpen =
+                                item.status === "success" &&
+                                item.uploadedFileId !== undefined;
+                            return (
+                                <div
+                                    key={item.id}
+                                    className={`upload-queue-row ${
+                                        canOpen ? "is-clickable" : ""
+                                    }`}
+                                    role={canOpen ? "button" : undefined}
+                                    tabIndex={canOpen ? 0 : undefined}
+                                    onClick={() => {
+                                        if (canOpen && item.uploadedFileId !== undefined) {
+                                            onOpenUploadedFile(
+                                                item.folderId,
+                                                item.uploadedFileId
+                                            );
+                                        }
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (
+                                            canOpen &&
+                                            item.uploadedFileId !== undefined &&
+                                            (e.key === "Enter" || e.key === " ")
+                                        ) {
+                                            e.preventDefault();
+                                            onOpenUploadedFile(
+                                                item.folderId,
+                                                item.uploadedFileId
+                                            );
+                                        }
+                                    }}
+                                >
+                                    <div className="upload-queue-top">
+                                        <div style={{ minWidth: 0 }}>
+                                            <span
+                                                className="drive-file-title"
+                                                style={{ display: "block" }}
+                                            >
+                                                {item.name}
+                                            </span>
+                                            <span className="drive-file-size">
+                                                {formatBytes(item.size)} · {item.folderPath}
+                                            </span>
+                                        </div>
+                                        {item.status === "uploading" && (
+                                            <span className="text-mono text-muted">
+                                                {item.progress}%
+                                            </span>
+                                        )}
+                                        {item.status === "success" && (
+                                            <div
+                                                style={{
+                                                    display: "inline-flex",
+                                                    alignItems: "center",
+                                                    gap: "10px",
+                                                }}
+                                            >
+                                                <span className="status-dot status-success">
+                                                    Uploaded
+                                                </span>
+                                                <span
+                                                    className="login-link"
+                                                    style={{ fontSize: "12.5px" }}
+                                                >
+                                                    Show in My Files
+                                                </span>
+                                            </div>
+                                        )}
+                                        {item.status === "error" && (
+                                            <span className="status-dot status-error">
+                                                Failed
+                                            </span>
+                                        )}
                                     </div>
-                                    {item.status === "uploading" && (
-                                        <span className="text-mono text-muted">
-                                            {item.progress}%
-                                        </span>
-                                    )}
-                                    {item.status === "success" && (
-                                        <span className="status-dot status-success">
-                                            Uploaded
-                                        </span>
-                                    )}
-                                    {item.status === "error" && (
-                                        <span className="status-dot status-error">
-                                            Failed
-                                        </span>
+
+                                    <div className="progress-track">
+                                        <div
+                                            className={`progress-fill ${
+                                                item.status === "success"
+                                                    ? "is-success"
+                                                    : item.status === "error"
+                                                      ? "is-error"
+                                                      : ""
+                                            }`}
+                                            style={{
+                                                width: `${
+                                                    item.status === "error"
+                                                        ? 100
+                                                        : item.progress
+                                                }%`,
+                                            }}
+                                        />
+                                    </div>
+
+                                    {item.error && (
+                                        <p className="upload-queue-error" role="alert">
+                                            {item.error}
+                                        </p>
                                     )}
                                 </div>
-
-                                <div className="progress-track">
-                                    <div
-                                        className={`progress-fill ${
-                                            item.status === "success"
-                                                ? "is-success"
-                                                : item.status === "error"
-                                                  ? "is-error"
-                                                  : ""
-                                        }`}
-                                        style={{
-                                            width: `${
-                                                item.status === "error" ? 100 : item.progress
-                                            }%`,
-                                        }}
-                                    />
-                                </div>
-
-                                {item.error && (
-                                    <p className="upload-queue-error" role="alert">
-                                        {item.error}
-                                    </p>
-                                )}
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             )}
