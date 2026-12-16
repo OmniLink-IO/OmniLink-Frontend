@@ -33,6 +33,16 @@ type DragPayload =
     | { kind: "file"; id: number; name: string }
     | { kind: "folder"; id: number; name: string };
 
+interface MoveToastState {
+    message: string;
+    targetFolderId: number | null;
+    targetFolderName: string;
+    isDirectChild: boolean;
+    sourceFolderId: number | null;
+    fileIds: number[];
+    folderIds: number[];
+}
+
 type ModalState =
     | { type: "new-folder" }
     | { type: "rename-folder"; folder: FolderItem }
@@ -108,6 +118,8 @@ function MyFilesView({
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
+    const [moveToast, setMoveToast] = useState<MoveToastState | null>(null);
+    const [undoingMove, setUndoingMove] = useState(false);
 
     const [highlightedFileId, setHighlightedFileId] = useState<number | null>(null);
     const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
@@ -227,6 +239,14 @@ function MyFilesView({
         document.addEventListener("keydown", handleKeyDown);
         return () => document.removeEventListener("keydown", handleKeyDown);
     }, [totalSelected, modal, previewFile, clearSelection]);
+
+    useEffect(() => {
+        if (!moveToast) return;
+        const timer = window.setTimeout(() => {
+            setMoveToast(null);
+        }, 8000);
+        return () => window.clearTimeout(timer);
+    }, [moveToast]);
 
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -451,6 +471,41 @@ function MyFilesView({
         return true;
     }
 
+    async function handleUndoMove() {
+        if (!moveToast || undoingMove) return;
+        setUndoingMove(true);
+        setErrorMessage(null);
+        try {
+            for (const fileId of moveToast.fileIds) {
+                await fileApi.update(fileId, { folder_id: moveToast.sourceFolderId });
+            }
+            for (const folderId of moveToast.folderIds) {
+                await folderApi.update(folderId, { parent_id: moveToast.sourceFolderId });
+            }
+            setMoveToast(null);
+            onDataMutated();
+            await loadCurrentFolder();
+        } catch (err) {
+            if (err instanceof ApiError && err.status === 401) {
+                onUnauthorized();
+                return;
+            }
+            setErrorMessage(getApiErrorMessage(err, "Failed to undo move."));
+        } finally {
+            setUndoingMove(false);
+        }
+    }
+
+    async function handleOpenMovedFolder() {
+        if (!moveToast) return;
+        const { targetFolderId, targetFolderName, isDirectChild } = moveToast;
+        setMoveToast(null);
+        await navigateToFolderId(
+            targetFolderId,
+            isDirectChild ? targetFolderName : undefined
+        );
+    }
+
     async function handleDropMove(
         e: DragEvent,
         targetFolderId: number | null,
@@ -484,11 +539,18 @@ function MyFilesView({
             } else {
                 await folderApi.update(payload.id, { parent_id: targetFolderId });
             }
-            onDataMutated();
-            await navigateToFolderId(
+            setMoveToast({
+                message: `Moved "${payload.name}" to "${targetFolderName}"`,
                 targetFolderId,
-                isDirectChildFolder ? targetFolderName : undefined
-            );
+                targetFolderName,
+                isDirectChild: isDirectChildFolder,
+                sourceFolderId: currentFolderId,
+                fileIds: payload.kind === "file" ? [payload.id] : [],
+                folderIds: payload.kind === "folder" ? [payload.id] : [],
+            });
+            clearSelection();
+            onDataMutated();
+            await loadCurrentFolder();
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 onUnauthorized();
@@ -506,7 +568,11 @@ function MyFilesView({
         setModalSubmitting(true);
 
         try {
-            let movedDestinationId: number | null | undefined = undefined;
+            let nextToast: MoveToastState | null = null;
+
+            const resolveTargetName = (targetId: number | null) =>
+                moveFolderOptions.find((opt) => opt.id === targetId)?.name ??
+                "My Drive";
 
             if (modal.type === "new-folder") {
                 const name = modalInput.trim();
@@ -528,7 +594,16 @@ function MyFilesView({
                 const parentId =
                     modalTargetFolderId === "" ? null : Number(modalTargetFolderId);
                 await folderApi.update(modal.folder.id, { parent_id: parentId });
-                movedDestinationId = parentId;
+                const targetName = resolveTargetName(parentId);
+                nextToast = {
+                    message: `Moved "${modal.folder.name}" to "${targetName}"`,
+                    targetFolderId: parentId,
+                    targetFolderName: targetName,
+                    isDirectChild: false,
+                    sourceFolderId: currentFolderId,
+                    fileIds: [],
+                    folderIds: [modal.folder.id],
+                };
             } else if (modal.type === "delete-folder") {
                 await folderApi.remove(modal.folder.id);
             } else if (modal.type === "rename-file") {
@@ -544,7 +619,16 @@ function MyFilesView({
                 const folderId =
                     modalTargetFolderId === "" ? null : Number(modalTargetFolderId);
                 await fileApi.update(modal.file.id, { folder_id: folderId });
-                movedDestinationId = folderId;
+                const targetName = resolveTargetName(folderId);
+                nextToast = {
+                    message: `Moved "${modal.file.filename}" to "${targetName}"`,
+                    targetFolderId: folderId,
+                    targetFolderName: targetName,
+                    isDirectChild: false,
+                    sourceFolderId: currentFolderId,
+                    fileIds: [modal.file.id],
+                    folderIds: [],
+                };
             } else if (modal.type === "delete-file") {
                 await fileApi.remove(modal.file.id);
             } else if (modal.type === "batch-move") {
@@ -556,7 +640,17 @@ function MyFilesView({
                 for (const folderId of modal.folderIds) {
                     await folderApi.update(folderId, { parent_id: targetId });
                 }
-                movedDestinationId = targetId;
+                const targetName = resolveTargetName(targetId);
+                const count = modal.fileIds.length + modal.folderIds.length;
+                nextToast = {
+                    message: `Moved ${count} ${count === 1 ? "item" : "items"} to "${targetName}"`,
+                    targetFolderId: targetId,
+                    targetFolderName: targetName,
+                    isDirectChild: false,
+                    sourceFolderId: currentFolderId,
+                    fileIds: modal.fileIds,
+                    folderIds: modal.folderIds,
+                };
             } else if (modal.type === "batch-delete") {
                 for (const fileId of modal.fileIds) {
                     await fileApi.remove(fileId);
@@ -568,13 +662,11 @@ function MyFilesView({
 
             setModal(null);
             clearSelection();
-            onDataMutated();
-
-            if (movedDestinationId !== undefined) {
-                await navigateToFolderId(movedDestinationId);
-            } else {
-                await loadCurrentFolder();
+            if (nextToast) {
+                setMoveToast(nextToast);
             }
+            onDataMutated();
+            await loadCurrentFolder();
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 setModal(null);
@@ -717,160 +809,172 @@ function MyFilesView({
     return (
         <section className="glass-card dashboard-panel" aria-label="My Files">
             <div className="drive-toolbar">
-                <nav className="drive-breadcrumbs" aria-label="Folder path">
-                    {breadcrumbs.map((crumb, index) => {
-                        const isCurrent = index === breadcrumbs.length - 1;
-                        const crumbKey = `crumb-${crumb.id ?? "root"}`;
-                        const isDroppable = !isCurrent && canDropOnto(crumb.id);
-                        return (
-                            <span
-                                key={`${crumb.id ?? "root"}-${index}`}
-                                style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "4px",
-                                }}
+                {totalSelected > 0 ? (
+                    <div
+                        className="drive-selection-bar"
+                        role="toolbar"
+                        aria-label="Selected items actions"
+                    >
+                        <div className="drive-selection-left">
+                            <button
+                                type="button"
+                                className="drive-icon-btn"
+                                onClick={clearSelection}
+                                title="Clear selection"
+                                aria-label="Clear selection"
                             >
-                                {index > 0 && (
-                                    <span className="drive-crumb-sep" aria-hidden="true">
-                                        /
-                                    </span>
-                                )}
-                                <button
-                                    type="button"
-                                    className={`drive-crumb ${
-                                        isCurrent ? "is-current" : ""
-                                    } ${
-                                        dropTargetKey === crumbKey ? "is-drop-target" : ""
-                                    }`}
-                                    disabled={isCurrent}
-                                    onClick={() => navigateBreadcrumb(index)}
-                                    onDragOver={(e) => {
-                                        if (!isDroppable) return;
-                                        e.preventDefault();
-                                        e.dataTransfer.dropEffect = "move";
-                                        setDropTargetKey(crumbKey);
-                                    }}
-                                    onDragLeave={() => {
-                                        if (dropTargetKey === crumbKey) {
-                                            setDropTargetKey(null);
-                                        }
-                                    }}
-                                    onDrop={(e) => {
-                                        if (!isDroppable) return;
-                                        handleDropMove(e, crumb.id, crumb.name, false);
-                                    }}
-                                >
-                                    {crumb.name}
-                                </button>
+                                ✕
+                            </button>
+                            <span className="drive-selection-count">
+                                {totalSelected} selected
                             </span>
-                        );
-                    })}
-                </nav>
+                        </div>
 
-                <div className="drive-controls">
-                    <input
-                        type="search"
-                        className="input-field drive-search"
-                        placeholder="Filter in this folder..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        aria-label="Filter files and folders"
-                    />
+                        <div className="drive-selection-actions">
+                            <button
+                                type="button"
+                                className="drive-icon-btn"
+                                onClick={handleBatchShare}
+                                title="Share"
+                                aria-label="Share selected"
+                            >
+                                <CiShare2 />
+                            </button>
+                            <button
+                                type="button"
+                                className="drive-icon-btn"
+                                onClick={handleBatchDownload}
+                                disabled={selectedFileIds.size === 0}
+                                title="Download"
+                                aria-label="Download selected files"
+                            >
+                                <CiSaveDown2 />
+                            </button>
+                            <button
+                                type="button"
+                                className="drive-icon-btn"
+                                onClick={() =>
+                                    openModal({
+                                        type: "batch-move",
+                                        fileIds: Array.from(selectedFileIds),
+                                        folderIds: Array.from(selectedFolderIds),
+                                    })
+                                }
+                                title="Move"
+                                aria-label="Move selected"
+                            >
+                                <CiFolderOn />
+                            </button>
+                            <button
+                                type="button"
+                                className="drive-icon-btn is-danger"
+                                onClick={() =>
+                                    openModal({
+                                        type: "batch-delete",
+                                        fileIds: Array.from(selectedFileIds),
+                                        folderIds: Array.from(selectedFolderIds),
+                                    })
+                                }
+                                title="Delete"
+                                aria-label="Delete selected"
+                            >
+                                <CiTrash />
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        <nav className="drive-breadcrumbs" aria-label="Folder path">
+                            {breadcrumbs.map((crumb, index) => {
+                                const isCurrent = index === breadcrumbs.length - 1;
+                                const crumbKey = `crumb-${crumb.id ?? "root"}`;
+                                const isDroppable = !isCurrent && canDropOnto(crumb.id);
+                                return (
+                                    <span
+                                        key={`${crumb.id ?? "root"}-${index}`}
+                                        style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: "4px",
+                                        }}
+                                    >
+                                        {index > 0 && (
+                                            <span
+                                                className="drive-crumb-sep"
+                                                aria-hidden="true"
+                                            >
+                                                /
+                                            </span>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className={`drive-crumb ${
+                                                isCurrent ? "is-current" : ""
+                                            } ${
+                                                dropTargetKey === crumbKey
+                                                    ? "is-drop-target"
+                                                    : ""
+                                            }`}
+                                            disabled={isCurrent}
+                                            onClick={() => navigateBreadcrumb(index)}
+                                            onDragOver={(e) => {
+                                                if (!isDroppable) return;
+                                                e.preventDefault();
+                                                e.dataTransfer.dropEffect = "move";
+                                                setDropTargetKey(crumbKey);
+                                            }}
+                                            onDragLeave={() => {
+                                                if (dropTargetKey === crumbKey) {
+                                                    setDropTargetKey(null);
+                                                }
+                                            }}
+                                            onDrop={(e) => {
+                                                if (!isDroppable) return;
+                                                handleDropMove(
+                                                    e,
+                                                    crumb.id,
+                                                    crumb.name,
+                                                    false
+                                                );
+                                            }}
+                                        >
+                                            {crumb.name}
+                                        </button>
+                                    </span>
+                                );
+                            })}
+                        </nav>
 
-                    <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => openModal({ type: "new-folder" })}
-                    >
-                        + New Folder
-                    </button>
+                        <div className="drive-controls">
+                            <input
+                                type="search"
+                                className="input-field drive-search"
+                                placeholder="Filter in this folder..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                aria-label="Filter files and folders"
+                            />
 
-                    <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => onRequestUpload(currentFolderId)}
-                    >
-                        <CiSaveUp2 size={16} />
-                        <span>Upload</span>
-                    </button>
-                </div>
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => openModal({ type: "new-folder" })}
+                            >
+                                + New Folder
+                            </button>
+
+                            <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => onRequestUpload(currentFolderId)}
+                            >
+                                <CiSaveUp2 size={16} />
+                                <span>Upload</span>
+                            </button>
+                        </div>
+                    </>
+                )}
             </div>
-
-            {totalSelected > 0 && (
-                <div
-                    className="drive-selection-bar"
-                    role="toolbar"
-                    aria-label="Selected items actions"
-                >
-                    <div className="drive-selection-left">
-                        <button
-                            type="button"
-                            className="drive-icon-btn"
-                            onClick={clearSelection}
-                            title="Clear selection"
-                            aria-label="Clear selection"
-                        >
-                            ✕
-                        </button>
-                        <span className="drive-selection-count">
-                            {totalSelected} selected
-                        </span>
-                    </div>
-
-                    <div className="drive-selection-actions">
-                        <button
-                            type="button"
-                            className="drive-icon-btn"
-                            onClick={handleBatchShare}
-                            title="Share"
-                            aria-label="Share selected"
-                        >
-                            <CiShare2 />
-                        </button>
-                        <button
-                            type="button"
-                            className="drive-icon-btn"
-                            onClick={handleBatchDownload}
-                            disabled={selectedFileIds.size === 0}
-                            title="Download"
-                            aria-label="Download selected files"
-                        >
-                            <CiSaveDown2 />
-                        </button>
-                        <button
-                            type="button"
-                            className="drive-icon-btn"
-                            onClick={() =>
-                                openModal({
-                                    type: "batch-move",
-                                    fileIds: Array.from(selectedFileIds),
-                                    folderIds: Array.from(selectedFolderIds),
-                                })
-                            }
-                            title="Move"
-                            aria-label="Move selected"
-                        >
-                            <CiFolderOn />
-                        </button>
-                        <button
-                            type="button"
-                            className="drive-icon-btn is-danger"
-                            onClick={() =>
-                                openModal({
-                                    type: "batch-delete",
-                                    fileIds: Array.from(selectedFileIds),
-                                    folderIds: Array.from(selectedFolderIds),
-                                })
-                            }
-                            title="Delete"
-                            aria-label="Delete selected"
-                        >
-                            <CiTrash />
-                        </button>
-                    </div>
-                </div>
-            )}
 
             {errorMessage && (
                 <div className="dash-alert is-error" role="alert">
@@ -1105,6 +1209,38 @@ function MyFilesView({
                         onUnauthorized();
                     }}
                 />
+            )}
+
+            {moveToast && (
+                <div className="drive-toast" role="status" aria-live="polite">
+                    <span className="drive-toast-text">{moveToast.message}</span>
+                    <div className="drive-toast-actions">
+                        <button
+                            type="button"
+                            className="drive-toast-btn"
+                            onClick={handleOpenMovedFolder}
+                            disabled={undoingMove}
+                        >
+                            Open folder
+                        </button>
+                        <button
+                            type="button"
+                            className="drive-toast-btn"
+                            onClick={handleUndoMove}
+                            disabled={undoingMove}
+                        >
+                            {undoingMove ? "Undoing..." : "Undo"}
+                        </button>
+                        <button
+                            type="button"
+                            className="drive-toast-close"
+                            onClick={() => setMoveToast(null)}
+                            aria-label="Dismiss notification"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                </div>
             )}
 
             {modal && (

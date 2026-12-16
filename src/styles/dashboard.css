@@ -101,6 +101,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -145,16 +146,95 @@
   outline: 1.5px dashed var(--primary);
 }
 
-/* 多選操作列（類 Google Drive 頂部工具條） */
+/* 多選操作列（原地替換工具列內容，零版面跳動） */
 .drive-selection-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 12px;
+  width: 100%;
+  min-height: 36px;
+}
+
+/* 左下角浮動提示（最上層，不影響版面格局） */
+.drive-toast {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  z-index: 60;
+  max-width: min(460px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 16px;
   border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
+  background: #23272A;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
+  font-size: 13.5px;
+}
+
+[data-theme="dark"] .drive-toast {
+  background: #2C2C30;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.drive-toast-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.drive-toast-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.drive-toast-btn {
+  padding: 5px 9px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #93C5FD;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition);
+}
+
+.drive-toast-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.drive-toast-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.drive-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.drive-toast-close:hover {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .drive-selection-left {
