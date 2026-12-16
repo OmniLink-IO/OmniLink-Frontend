@@ -1,14 +1,11 @@
 import { useState } from 'react'
 import defaultAvatar from '../assets/default_avatar.png'
+import { useTheme } from '@/context/ThemeContext'
 
 export function Example() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const { theme, toggleTheme } = useTheme()
   const [isDragging, setIsDragging] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
-  }
 
   return (
     <div className="theme-bg" data-theme={theme}>

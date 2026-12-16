@@ -1,13 +1,14 @@
 import { useState, type SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { CiDark, CiLight } from "react-icons/ci";
+import { useTheme } from "@/context/ThemeContext";
 import { ApiError, authApi } from "@/services/api";
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,64}$/;
 
 function Register() {
     const navigate = useNavigate();
-    const [theme, setTheme] = useState<"light" | "dark">("light");
+    const { theme, toggleTheme } = useTheme();
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -15,10 +16,6 @@ function Register() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-    function toggleTheme() {
-        setTheme((prev) => (prev === "light" ? "dark" : "light"));
-    }
 
     function handleBack() {
         if (window.history.length > 1) {

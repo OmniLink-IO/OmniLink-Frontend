@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import default_avatar from "@/assets/default_avatar.png";
+import { useTheme } from "@/context/ThemeContext";
 import { ApiError, authApi, getToken } from "@/services/api";
 import type { ProfileProps } from "@/types/ProfileProps";
 
@@ -12,13 +13,8 @@ const defaultProfile: ProfileProps = {
     role: "Member",
 };
 
-const THEME_STORAGE_KEY = "omnilink_theme";
-
 function Landing() {
-    const [theme, setTheme] = useState<"light" | "dark">(() => {
-        const saved = localStorage.getItem(THEME_STORAGE_KEY);
-        return saved === "dark" ? "dark" : "light";
-    });
+    const { theme, toggleTheme } = useTheme();
     const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() =>
         Boolean(getToken())
     );
@@ -42,14 +38,6 @@ function Landing() {
             });
         return () => controller.abort();
     }, []);
-
-    function toggleTheme() {
-        setTheme((prev) => {
-            const next = prev === "light" ? "dark" : "light";
-            localStorage.setItem(THEME_STORAGE_KEY, next);
-            return next;
-        });
-    }
 
     return (
         <div className="theme-bg" data-theme={theme}>

@@ -9,6 +9,7 @@ import MyFilesView, {
 import UploadView from "@/components/dashboard/UploadView";
 import SharedView from "@/components/dashboard/SharedView";
 import SettingsView from "@/components/dashboard/SettingsView";
+import { useTheme } from "@/context/ThemeContext";
 import { ApiError, authApi, getToken } from "@/services/api";
 import type { AuthUser } from "@/types/api";
 import type { ProfileProps } from "@/types/ProfileProps";
@@ -27,14 +28,9 @@ const TAB_TITLES: Record<DashboardTab, string> = {
     settings: "Settings",
 };
 
-const THEME_STORAGE_KEY = "omnilink_theme";
-
 function Dashboard() {
     const navigate = useNavigate();
-    const [theme, setTheme] = useState<"light" | "dark">(() => {
-        const saved = localStorage.getItem(THEME_STORAGE_KEY);
-        return saved === "dark" ? "dark" : "light";
-    });
+    const { theme, toggleTheme } = useTheme();
     const [activeTab, setActiveTab] = useState<DashboardTab>("files");
     const [uploadTargetFolderId, setUploadTargetFolderId] = useState<number | null>(
         null
@@ -79,14 +75,6 @@ function Dashboard() {
         loadProfile(controller.signal);
         return () => controller.abort();
     }, [loadProfile]);
-
-    function toggleTheme() {
-        setTheme((prev) => {
-            const next = prev === "light" ? "dark" : "light";
-            localStorage.setItem(THEME_STORAGE_KEY, next);
-            return next;
-        });
-    }
 
     async function handleLogout() {
         if (isLoggingOut) return;
