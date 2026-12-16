@@ -145,14 +145,65 @@
   outline: 1.5px dashed var(--primary);
 }
 
-.drive-drag-hint {
-  margin: 0;
+/* 多選操作列（類 Google Drive 頂部工具條） */
+.drive-selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--primary);
-  background: var(--surface-hover);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.drive-selection-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drive-selection-count {
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--text);
-  font-size: 13px;
+}
+
+.drive-selection-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.drive-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition),
+    border-color var(--transition);
+}
+
+.drive-icon-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-subtle);
+}
+
+.drive-icon-btn.is-danger {
+  color: var(--status-error);
+}
+
+.drive-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .drive-crumb-sep {
@@ -254,7 +305,18 @@
   background: var(--surface-hover);
 }
 
-.drive-file-preview-btn {
+.drive-card.is-selected {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+  box-shadow: 0 0 0 1.5px var(--primary);
+}
+
+.drive-card-clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.drive-file-preview {
   width: 100%;
   display: flex;
   align-items: center;
@@ -263,12 +325,6 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  cursor: pointer;
-  transition: border-color var(--transition), background-color var(--transition);
-}
-
-.drive-file-preview-btn:hover {
-  border-color: var(--primary);
 }
 
 .card-controls {
