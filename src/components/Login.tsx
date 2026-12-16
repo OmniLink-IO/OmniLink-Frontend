@@ -1,6 +1,7 @@
 import { useState, type SyntheticEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { CiDark, CiLight } from "react-icons/ci";
+import { ApiError, authApi } from "@/services/api";
 
 function Login() {
     const navigate = useNavigate();
@@ -9,6 +10,8 @@ function Login() {
     const [password, setPassword] = useState("");
     const [rememberMe, setRememberMe] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     function toggleTheme() {
         setTheme((prev) => (prev === "light" ? "dark" : "light"));
@@ -22,9 +25,40 @@ function Login() {
         }
     }
 
-    function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
+    async function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
         e.preventDefault();
-        // TODO: connect to authentication API
+        if (isSubmitting) return;
+
+        setErrorMessage(null);
+        setIsSubmitting(true);
+
+        try {
+            await authApi.login(
+                { username: username.trim(), password },
+                rememberMe
+            );
+            navigate("/dashboard");
+        } catch (err) {
+            if (err instanceof ApiError) {
+                if (err.status === 401) {
+                    setErrorMessage("Invalid username or password.");
+                } else if (err.status === 403) {
+                    setErrorMessage(
+                        "Too many failed attempts. Please wait 15 minutes and try again."
+                    );
+                } else if (err.status === 502) {
+                    setErrorMessage(
+                        "Backend service is temporarily unavailable."
+                    );
+                } else {
+                    setErrorMessage(err.message);
+                }
+            } else {
+                setErrorMessage("Unable to sign in. Please try again.");
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -161,19 +195,26 @@ function Login() {
                                 </a>
                             </div>
 
+                            {errorMessage && (
+                                <p className="login-error" role="alert">
+                                    {errorMessage}
+                                </p>
+                            )}
+
                             <button
                                 type="submit"
                                 className="btn btn-primary login-submit"
+                                disabled={isSubmitting}
                             >
-                                Sign in
+                                {isSubmitting ? "Signing in..." : "Sign in"}
                             </button>
                         </form>
 
                         <p className="login-footer-note">
                             New here?{" "}
-                            <a href="#register" className="login-link">
+                            <Link to="/register" className="login-link">
                                 Create an account
-                            </a>
+                            </Link>
                         </p>
                     </main>
                 </section>
