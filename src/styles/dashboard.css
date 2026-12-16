@@ -97,13 +97,16 @@
 
 .drive-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 12px;
-  min-height: 44px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.drive-action-row {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
 }
 
 .drive-breadcrumbs {
@@ -156,12 +159,12 @@
   min-height: 36px;
 }
 
-/* 左下角浮動提示（最上層，不影響版面格局） */
+/* 左下角浮動提示（掛載於 body 最上層，固定在全域視窗左下角） */
 .drive-toast {
   position: fixed;
-  left: 24px;
-  bottom: 24px;
-  z-index: 60;
+  left: 20px;
+  bottom: 20px;
+  z-index: 999;
   max-width: min(460px, calc(100vw - 32px));
   display: flex;
   align-items: center;
@@ -171,7 +174,8 @@
   background: #23272A;
   color: #FFFFFF;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+  font-family: var(--font-sans);
   font-size: 13.5px;
 }
 
