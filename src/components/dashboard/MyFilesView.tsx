@@ -13,6 +13,7 @@ import {
     CiSaveUp2,
     CiTextAlignLeft,
 } from "react-icons/ci";
+import FilePreviewModal from "@/components/dashboard/FilePreviewModal";
 import { ApiError, fileApi, folderApi } from "@/services/api";
 import type { FileItem, FileTreeData, FolderItem } from "@/types/api";
 import {
@@ -53,6 +54,25 @@ interface MyFilesViewProps {
     onUnauthorized: () => void;
 }
 
+function renderGripIcon() {
+    return (
+        <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            aria-hidden="true"
+        >
+            <circle cx="5.5" cy="3.5" r="1.2" />
+            <circle cx="10.5" cy="3.5" r="1.2" />
+            <circle cx="5.5" cy="8" r="1.2" />
+            <circle cx="10.5" cy="8" r="1.2" />
+            <circle cx="5.5" cy="12.5" r="1.2" />
+            <circle cx="10.5" cy="12.5" r="1.2" />
+        </svg>
+    );
+}
+
 function renderFileIcon(filename: string) {
     const ext = getFileExtension(filename);
     if (ext === ".jpg" || ext === ".png") {
@@ -85,6 +105,7 @@ function MyFilesView({
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     const [highlightedFileId, setHighlightedFileId] = useState<number | null>(null);
+    const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
     const [dragItem, setDragItem] = useState<DragPayload | null>(null);
     const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
 
@@ -96,6 +117,8 @@ function MyFilesView({
     const [modalSubmitting, setModalSubmitting] = useState(false);
 
     const currentFolderId = breadcrumbs[breadcrumbs.length - 1]?.id ?? null;
+    const parentCrumb =
+        breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
 
     const loadCurrentFolder = useCallback(
         async (signal?: AbortSignal) => {
@@ -262,11 +285,15 @@ function MyFilesView({
        Drag-and-Drop Move (into folder card OR out onto parent breadcrumb)
        ====================================================================== */
 
-    function handleDragStart(e: DragEvent, payload: DragPayload) {
+    function handleDragStart(e: DragEvent<HTMLElement>, payload: DragPayload) {
         setOpenMenuKey(null);
         setDragItem(payload);
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("application/x-omnilink-item", JSON.stringify(payload));
+        const card = e.currentTarget.closest(".drive-card");
+        if (card instanceof HTMLElement) {
+            e.dataTransfer.setDragImage(card, 24, 24);
+        }
     }
 
     function handleDragEnd() {
@@ -477,6 +504,17 @@ function MyFilesView({
                             type="button"
                             role="menuitem"
                             className="item-menu-action"
+                            onClick={() => {
+                                setOpenMenuKey(null);
+                                setPreviewFile(file);
+                            }}
+                        >
+                            Preview
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="item-menu-action"
                             onClick={() => handleDownload(file)}
                         >
                             Download
@@ -594,15 +632,6 @@ function MyFilesView({
                 </div>
             </div>
 
-            {dragItem && (
-                <p className="drive-drag-hint" role="status">
-                    Dragging <strong>{dragItem.name}</strong> — drop onto a folder to move in
-                    {breadcrumbs.length > 1
-                        ? ", or drop onto a parent breadcrumb above to move out."
-                        : "."}
-                </p>
-            )}
-
             {errorMessage && (
                 <div className="dash-alert is-error" role="alert">
                     <span>{errorMessage}</span>
@@ -633,41 +662,58 @@ function MyFilesView({
                 <div className="drive-empty">
                     <p className="drive-empty-title">Loading your files...</p>
                 </div>
-            ) : filteredFolders.length === 0 && filteredFiles.length === 0 ? (
-                <div className="drive-empty">
-                    <p className="drive-empty-title">
-                        {normalizedQuery ? "No matching items" : "This folder is empty"}
-                    </p>
-                    <p className="drive-empty-desc">
-                        {normalizedQuery
-                            ? "Try a different search keyword."
-                            : "Upload files here or create a subfolder to organize your drive."}
-                    </p>
-                    {!normalizedQuery && (
-                        <div style={{ display: "inline-flex", gap: "8px" }}>
-                            <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => openModal({ type: "new-folder" })}
-                            >
-                                + New Folder
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
-                                onClick={() => onRequestUpload(currentFolderId)}
-                            >
-                                Upload files
-                            </button>
-                        </div>
-                    )}
-                </div>
             ) : (
                 <>
-                    {filteredFolders.length > 0 && (
+                    {(parentCrumb || filteredFolders.length > 0) && (
                         <div>
                             <p className="drive-section-label">Folders</p>
                             <div className="drive-grid">
+                                {parentCrumb && (
+                                    <div
+                                        className={`drive-card drive-card-folder drive-card-parent ${
+                                            dropTargetKey === "parent-drop"
+                                                ? "is-drop-target"
+                                                : ""
+                                        }`}
+                                        onDragOver={(e) => {
+                                            if (!canDropOnto(parentCrumb.id)) return;
+                                            e.preventDefault();
+                                            e.dataTransfer.dropEffect = "move";
+                                            setDropTargetKey("parent-drop");
+                                        }}
+                                        onDragLeave={() => {
+                                            if (dropTargetKey === "parent-drop") {
+                                                setDropTargetKey(null);
+                                            }
+                                        }}
+                                        onDrop={(e) => {
+                                            if (!canDropOnto(parentCrumb.id)) return;
+                                            handleDropMove(
+                                                e,
+                                                parentCrumb.id,
+                                                parentCrumb.name
+                                            );
+                                        }}
+                                    >
+                                        <button
+                                            type="button"
+                                            className="drive-folder-trigger"
+                                            onClick={() =>
+                                                navigateBreadcrumb(breadcrumbs.length - 2)
+                                            }
+                                            title={`Go up to ${parentCrumb.name}`}
+                                        >
+                                            <CiFolderOn
+                                                className="drive-folder-icon"
+                                                aria-hidden="true"
+                                            />
+                                            <span className="drive-item-name text-mono">
+                                                ../
+                                            </span>
+                                        </button>
+                                    </div>
+                                )}
+
                                 {filteredFolders.map((folder) => {
                                     const folderDropKey = `folder-drop-${folder.id}`;
                                     const isBeingDragged =
@@ -684,15 +730,6 @@ function MyFilesView({
                                                     ? "is-drop-target"
                                                     : ""
                                             }`}
-                                            draggable
-                                            onDragStart={(e) =>
-                                                handleDragStart(e, {
-                                                    kind: "folder",
-                                                    id: folder.id,
-                                                    name: folder.name,
-                                                })
-                                            }
-                                            onDragEnd={handleDragEnd}
                                             onDragOver={(e) => {
                                                 if (!isDroppable) return;
                                                 e.preventDefault();
@@ -722,7 +759,26 @@ function MyFilesView({
                                                     {folder.name}
                                                 </span>
                                             </button>
-                                            {renderFolderMenu(folder)}
+                                            <div className="card-controls">
+                                                <button
+                                                    type="button"
+                                                    className="item-drag-handle"
+                                                    draggable
+                                                    title={`Drag "${folder.name}" to move`}
+                                                    aria-label={`Drag folder ${folder.name}`}
+                                                    onDragStart={(e) =>
+                                                        handleDragStart(e, {
+                                                            kind: "folder",
+                                                            id: folder.id,
+                                                            name: folder.name,
+                                                        })
+                                                    }
+                                                    onDragEnd={handleDragEnd}
+                                                >
+                                                    {renderGripIcon()}
+                                                </button>
+                                                {renderFolderMenu(folder)}
+                                            </div>
                                         </div>
                                     );
                                 })}
@@ -746,24 +802,20 @@ function MyFilesView({
                                             className={`drive-card ${
                                                 isBeingDragged ? "is-dragging" : ""
                                             } ${isHighlighted ? "is-highlighted" : ""}`}
-                                            draggable
-                                            onDragStart={(e) =>
-                                                handleDragStart(e, {
-                                                    kind: "file",
-                                                    id: file.id,
-                                                    name: file.filename,
-                                                })
-                                            }
-                                            onDragEnd={handleDragEnd}
                                         >
-                                            <div className="drive-file-preview">
+                                            <button
+                                                type="button"
+                                                className="drive-file-preview-btn"
+                                                onClick={() => setPreviewFile(file)}
+                                                aria-label={`Preview ${file.filename}`}
+                                            >
                                                 {renderFileIcon(file.filename)}
                                                 {ext && (
                                                     <span className="file-ext-badge">
                                                         {ext}
                                                     </span>
                                                 )}
-                                            </div>
+                                            </button>
                                             <div className="drive-file-meta">
                                                 <div className="drive-file-info">
                                                     <p
@@ -776,7 +828,26 @@ function MyFilesView({
                                                         {formatBytes(file.size)}
                                                     </p>
                                                 </div>
-                                                {renderFileMenu(file)}
+                                                <div className="card-controls">
+                                                    <button
+                                                        type="button"
+                                                        className="item-drag-handle"
+                                                        draggable
+                                                        title={`Drag "${file.filename}" to move`}
+                                                        aria-label={`Drag file ${file.filename}`}
+                                                        onDragStart={(e) =>
+                                                            handleDragStart(e, {
+                                                                kind: "file",
+                                                                id: file.id,
+                                                                name: file.filename,
+                                                            })
+                                                        }
+                                                        onDragEnd={handleDragEnd}
+                                                    >
+                                                        {renderGripIcon()}
+                                                    </button>
+                                                    {renderFileMenu(file)}
+                                                </div>
                                             </div>
                                         </article>
                                     );
@@ -784,7 +855,52 @@ function MyFilesView({
                             </div>
                         </div>
                     )}
+
+                    {filteredFolders.length === 0 && filteredFiles.length === 0 && (
+                        <div className="drive-empty">
+                            <p className="drive-empty-title">
+                                {normalizedQuery
+                                    ? "No matching items"
+                                    : "This folder is empty"}
+                            </p>
+                            <p className="drive-empty-desc">
+                                {normalizedQuery
+                                    ? "Try a different search keyword."
+                                    : "Upload files here or create a subfolder to organize your drive."}
+                            </p>
+                            {!normalizedQuery && (
+                                <div style={{ display: "inline-flex", gap: "8px" }}>
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary btn-sm"
+                                        onClick={() => openModal({ type: "new-folder" })}
+                                    >
+                                        + New Folder
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-primary btn-sm"
+                                        onClick={() => onRequestUpload(currentFolderId)}
+                                    >
+                                        Upload files
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </>
+            )}
+
+            {previewFile && (
+                <FilePreviewModal
+                    file={previewFile}
+                    onClose={() => setPreviewFile(null)}
+                    onDownload={handleDownload}
+                    onUnauthorized={() => {
+                        setPreviewFile(null);
+                        onUnauthorized();
+                    }}
+                />
             )}
 
             {modal && (

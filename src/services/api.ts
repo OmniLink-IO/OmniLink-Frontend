@@ -281,16 +281,32 @@ export const fileApi = {
         });
     },
 
-    async download(fileId: number, filename: string): Promise<void> {
+    async fetchBlob(
+        fileId: number,
+        signal?: AbortSignal
+    ): Promise<{ blob: Blob; contentType: string }> {
         const headers: Record<string, string> = {};
         const token = getToken();
         if (token) {
             headers.Authorization = `Bearer ${token}`;
         }
 
-        const res = await fetch(`${API_BASE}/api/files/${fileId}/download`, {
-            headers,
-        });
+        let res: Response;
+        try {
+            res = await fetch(`${API_BASE}/api/files/${fileId}/download`, {
+                headers,
+                signal,
+            });
+        } catch (err) {
+            if (err instanceof DOMException && err.name === "AbortError") {
+                throw err;
+            }
+            throw new ApiError(
+                "Unable to reach the server. Please check that the API gateway is running.",
+                0,
+                -1
+            );
+        }
 
         if (!res.ok) {
             const json = await parseJsonSafe<null>(res);
@@ -305,6 +321,12 @@ export const fileApi = {
         }
 
         const blob = await res.blob();
+        const contentType = res.headers.get("Content-Type") || blob.type || "";
+        return { blob, contentType };
+    },
+
+    async download(fileId: number, filename: string): Promise<void> {
+        const { blob } = await this.fetchBlob(fileId);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;

@@ -238,13 +238,8 @@
   background: var(--surface-hover);
 }
 
-.drive-card[draggable="true"] {
-  cursor: grab;
-}
-
 .drive-card.is-dragging {
   opacity: 0.48;
-  cursor: grabbing;
 }
 
 .drive-card.is-drop-target {
@@ -257,6 +252,58 @@
   border-color: var(--primary);
   box-shadow: 0 0 0 2px var(--primary);
   background: var(--surface-hover);
+}
+
+.drive-file-preview-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.drive-file-preview-btn:hover {
+  border-color: var(--primary);
+}
+
+.card-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.item-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: grab;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.item-drag-handle:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.item-drag-handle:active {
+  cursor: grabbing;
+}
+
+.drive-card-parent {
+  border-style: dashed;
 }
 
 .drive-card-folder {
@@ -684,6 +731,103 @@
 
 .btn-danger:hover:not(:disabled) {
   opacity: 0.88;
+}
+
+/* ==========================================================================
+   File Preview Modal
+   ========================================================================== */
+
+.preview-modal {
+  width: 100%;
+  max-width: 860px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.preview-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.preview-modal-title-wrap {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.preview-modal-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.preview-modal-body {
+  flex: 1;
+  min-height: 280px;
+  overflow: auto;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-subtle);
+}
+
+.preview-state {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.preview-pdf {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.preview-text {
+  width: 100%;
+  max-height: 70vh;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  align-self: stretch;
 }
 
 @media (max-width: 768px) {
