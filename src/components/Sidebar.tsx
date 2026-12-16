@@ -1,39 +1,58 @@
-import type { ReactNode } from 'react'
+import type { ReactNode } from "react";
+import { Link } from "react-router";
 import {
     CiFolderOn,
+    CiHome,
     CiSaveUp2,
     CiSettings,
     CiShare2,
-} from 'react-icons/ci'
-import type SidebarProps from '@/types/SidebarProps'
+} from "react-icons/ci";
+import type SidebarProps from "@/types/SidebarProps";
 
 interface NavEntry {
-    key: string
-    label: string
-    icon: ReactNode
+    key: string;
+    label: string;
+    icon: ReactNode;
 }
 
 const defaultItems: NavEntry[] = [
-    { key: 'upload', label: 'Upload', icon: <CiSaveUp2 className="sidebar-icon" /> },
-    { key: 'files', label: 'My Files', icon: <CiFolderOn className="sidebar-icon" /> },
-    { key: 'shared', label: 'Shared', icon: <CiShare2 className="sidebar-icon" /> },
-    { key: 'settings', label: 'Settings', icon: <CiSettings className="sidebar-icon" /> },
-]
+    { key: "files", label: "My Files", icon: <CiFolderOn className="sidebar-icon" /> },
+    { key: "upload", label: "Upload", icon: <CiSaveUp2 className="sidebar-icon" /> },
+    { key: "shared", label: "Shared", icon: <CiShare2 className="sidebar-icon" /> },
+    { key: "settings", label: "Settings", icon: <CiSettings className="sidebar-icon" /> },
+];
 
 function Sidebar({
     profile,
-    activeKey = 'upload',
+    activeKey = "files",
     onSelect,
-    storageUsed = '1.8 GB',
-    storageTotal = '5 GB',
-    storagePercent = 36,
+    storageUsed = "0 B",
+    storageTotal = "5.0 GB",
+    storagePercent = 0,
 }: SidebarProps) {
+    const clampedPercent = Math.min(100, Math.max(0, storagePercent));
+    const fillModifier =
+        clampedPercent >= 95
+            ? "is-error"
+            : clampedPercent >= 80
+              ? "is-warning"
+              : "";
+
     return (
         <aside className="sidebar" aria-label="Sidebar navigation">
             <div className="sidebar-inner">
                 <div>
+                    <Link to="/" className="sidebar-home-link">
+                        <CiHome className="sidebar-icon" />
+                        <span>Back to Home</span>
+                    </Link>
+
                     <div className="sidebar-profile">
-                        <img src={profile.avatar} alt={profile.userName} className="sidebar-avatar" />
+                        <img
+                            src={profile.avatar}
+                            alt={profile.userName}
+                            className="sidebar-avatar"
+                        />
                         <div className="sidebar-user">
                             <p className="sidebar-username">{profile.userName}</p>
                             <p className="sidebar-role">{profile.role}</p>
@@ -43,20 +62,20 @@ function Sidebar({
                     <nav aria-label="Primary">
                         <ul className="sidebar-nav">
                             {defaultItems.map((item) => {
-                                const isActive = item.key === activeKey
+                                const isActive = item.key === activeKey;
                                 return (
                                     <li key={item.key}>
                                         <button
                                             type="button"
-                                            className={`sidebar-link ${isActive ? 'is-active' : ''}`}
-                                            aria-current={isActive ? 'page' : undefined}
+                                            className={`sidebar-link ${isActive ? "is-active" : ""}`}
+                                            aria-current={isActive ? "page" : undefined}
                                             onClick={() => onSelect?.(item.key)}
                                         >
                                             {item.icon}
                                             <span>{item.label}</span>
                                         </button>
                                     </li>
-                                )
+                                );
                             })}
                         </ul>
                     </nav>
@@ -71,14 +90,14 @@ function Sidebar({
                     </div>
                     <div className="progress-track">
                         <div
-                            className="progress-fill"
-                            style={{ width: `${Math.min(100, Math.max(0, storagePercent))}%` }}
+                            className={`progress-fill ${fillModifier}`}
+                            style={{ width: `${clampedPercent}%` }}
                         />
                     </div>
                 </div>
             </div>
         </aside>
-    )
+    );
 }
 
-export default Sidebar
+export default Sidebar;

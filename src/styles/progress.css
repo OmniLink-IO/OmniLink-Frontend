@@ -21,6 +21,10 @@
   background: var(--status-success);
 }
 
+.progress-fill.is-warning {
+  background: var(--status-warning);
+}
+
 .progress-fill.is-error {
   background: var(--status-error);
 }
