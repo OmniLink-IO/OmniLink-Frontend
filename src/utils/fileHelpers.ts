@@ -3,6 +3,18 @@ import type { FolderTreeNode } from "@/types/api";
 
 export const ALLOWED_EXTENSIONS = [".pdf", ".jpg", ".png", ".md", ".txt"] as const;
 export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024; // 64 MiB
+export const BYTES_PER_GB = 1024 ** 3;
+
+export function gbToBytes(gb: number): number {
+    if (!Number.isFinite(gb) || gb < 0) return -1;
+    return Math.round(gb * BYTES_PER_GB);
+}
+
+export function bytesToGbString(bytes: number): string {
+    if (bytes < 0) return "";
+    const gb = bytes / BYTES_PER_GB;
+    return Number.isInteger(gb) ? String(gb) : gb.toFixed(2);
+}
 
 export function formatBytes(bytes: number): string {
     if (bytes < 0) return "Unlimited";

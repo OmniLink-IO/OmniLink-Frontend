@@ -4,6 +4,7 @@ import {
     CiFolderOn,
     CiHome,
     CiSaveUp2,
+    CiServer,
     CiSettings,
     CiShare2,
 } from "react-icons/ci";
@@ -22,6 +23,12 @@ const defaultItems: NavEntry[] = [
     { key: "settings", label: "Settings", icon: <CiSettings className="sidebar-icon" /> },
 ];
 
+const adminItem: NavEntry = {
+    key: "admin",
+    label: "Admin",
+    icon: <CiServer className="sidebar-icon" />,
+};
+
 function Sidebar({
     profile,
     activeKey = "files",
@@ -29,7 +36,9 @@ function Sidebar({
     storageUsed = "0 B",
     storageTotal = "5.0 GB",
     storagePercent = 0,
+    isAdmin = false,
 }: SidebarProps) {
+    const navItems = isAdmin ? [...defaultItems, adminItem] : defaultItems;
     const clampedPercent = Math.min(100, Math.max(0, storagePercent));
     const fillModifier =
         clampedPercent >= 95
@@ -61,7 +70,7 @@ function Sidebar({
 
                     <nav aria-label="Primary">
                         <ul className="sidebar-nav">
-                            {defaultItems.map((item) => {
+                            {navItems.map((item) => {
                                 const isActive = item.key === activeKey;
                                 return (
                                     <li key={item.key}>

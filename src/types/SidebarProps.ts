@@ -12,4 +12,5 @@ export default interface SidebarProps {
   storageUsed?: string
   storageTotal?: string
   storagePercent?: number
+  isAdmin?: boolean
 }

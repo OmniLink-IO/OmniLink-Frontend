@@ -9,6 +9,7 @@ import MyFilesView, {
 import UploadView from "@/components/dashboard/UploadView";
 import SharedView from "@/components/dashboard/SharedView";
 import SettingsView from "@/components/dashboard/SettingsView";
+import AdminView from "@/components/dashboard/AdminView";
 import { useTheme } from "@/context/ThemeContext";
 import { ApiError, authApi, getToken } from "@/services/api";
 import type { AuthUser } from "@/types/api";
@@ -19,13 +20,14 @@ import {
     getQuotaPercent,
 } from "@/utils/fileHelpers";
 
-type DashboardTab = "files" | "upload" | "shared" | "settings";
+type DashboardTab = "files" | "upload" | "shared" | "settings" | "admin";
 
 const TAB_TITLES: Record<DashboardTab, string> = {
     files: "My Files",
     upload: "Upload",
     shared: "Shared",
     settings: "Settings",
+    admin: "Admin Console",
 };
 
 function Dashboard() {
@@ -132,6 +134,7 @@ function Dashboard() {
                         storageUsed={storageUsed}
                         storageTotal={storageTotal}
                         storagePercent={storagePercent}
+                        isAdmin={user?.role === "admin"}
                     />
 
                     <div className="dashboard-content">
@@ -217,6 +220,15 @@ function Dashboard() {
                                     toggleTheme={toggleTheme}
                                     onLogout={handleLogout}
                                     isLoggingOut={isLoggingOut}
+                                />
+                            )}
+
+                            {activeTab === "admin" && user?.role === "admin" && (
+                                <AdminView
+                                    currentUserId={user.id}
+                                    refreshKey={refreshKey}
+                                    onDataMutated={handleDataMutated}
+                                    onUnauthorized={handleUnauthorized}
                                 />
                             )}
                         </main>
