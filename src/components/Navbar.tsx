@@ -146,14 +146,6 @@ function Navbar({ profile, theme, toggleTheme }: NavbarProps) {
                                                 {displayRole}
                                             </p>
                                         </div>
-                                        <Link
-                                            to="/dashboard"
-                                            role="menuitem"
-                                            className="navbar-dropdown-item"
-                                            onClick={() => setMenuOpen(false)}
-                                        >
-                                            Dashboard
-                                        </Link>
                                         <button
                                             type="button"
                                             role="menuitem"
