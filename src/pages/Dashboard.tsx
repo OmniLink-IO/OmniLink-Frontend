@@ -211,7 +211,12 @@ function Dashboard() {
                                 />
                             )}
 
-                            {activeTab === "shared" && <SharedView />}
+                            {activeTab === "shared" && (
+                                <SharedView
+                                    refreshKey={refreshKey}
+                                    onUnauthorized={handleUnauthorized}
+                                />
+                            )}
 
                             {activeTab === "settings" && (
                                 <SettingsView

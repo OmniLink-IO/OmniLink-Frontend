@@ -18,6 +18,7 @@ import {
     CiTrash,
 } from "react-icons/ci";
 import FilePreviewModal from "@/components/dashboard/FilePreviewModal";
+import ShareFileModal from "@/components/dashboard/ShareFileModal";
 import { ApiError, fileApi, folderApi } from "@/services/api";
 import type { FileItem, FileTreeData, FolderItem } from "@/types/api";
 import {
@@ -124,6 +125,7 @@ function MyFilesView({
 
     const [highlightedFileId, setHighlightedFileId] = useState<number | null>(null);
     const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
+    const [shareFiles, setShareFiles] = useState<FileItem[] | null>(null);
 
     const [selectedFileIds, setSelectedFileIds] = useState<Set<number>>(
         () => new Set()
@@ -438,9 +440,9 @@ function MyFilesView({
     }
 
     function handleBatchShare() {
-        setInfoMessage(
-            "File sharing permissions (ACL) will be available once the backend sharing endpoints are enabled."
-        );
+        const selectedFiles = files.filter((f) => selectedFileIds.has(f.id));
+        if (selectedFiles.length === 0) return;
+        setShareFiles(selectedFiles);
     }
 
     /* ======================================================================
@@ -781,6 +783,17 @@ function MyFilesView({
                             type="button"
                             role="menuitem"
                             className="item-menu-action"
+                            onClick={() => {
+                                setOpenMenuKey(null);
+                                setShareFiles([file]);
+                            }}
+                        >
+                            Share
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="item-menu-action"
                             onClick={() => openModal({ type: "rename-file", file })}
                         >
                             Rename
@@ -888,8 +901,9 @@ function MyFilesView({
                                     type="button"
                                     className="drive-icon-btn"
                                     onClick={handleBatchShare}
+                                    disabled={selectedFileIds.size === 0}
                                     title="Share"
-                                    aria-label="Share selected"
+                                    aria-label="Share selected files"
                                 >
                                     <CiShare2 />
                                 </button>
@@ -1197,6 +1211,17 @@ function MyFilesView({
                     onDownload={handleDownload}
                     onUnauthorized={() => {
                         setPreviewFile(null);
+                        onUnauthorized();
+                    }}
+                />
+            )}
+
+            {shareFiles && shareFiles.length > 0 && (
+                <ShareFileModal
+                    files={shareFiles}
+                    onClose={() => setShareFiles(null)}
+                    onUnauthorized={() => {
+                        setShareFiles(null);
                         onUnauthorized();
                     }}
                 />

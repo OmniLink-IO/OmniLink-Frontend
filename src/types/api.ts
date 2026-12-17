@@ -124,3 +124,70 @@ export interface AdminUsersData {
 export interface UpdateQuotaPayload {
     quota_bytes: number;
 }
+
+/* ==========================================================================
+   3.5 File Sharing ACL
+   ========================================================================== */
+
+export type FileVisibility = "private" | "shared" | "public_members";
+
+export interface FilePermissionEntry {
+    user_id: number;
+    username: string;
+    permission: string;
+    created_at?: string;
+}
+
+export interface FilePermissionsData {
+    visibility?: FileVisibility;
+    permissions: FilePermissionEntry[];
+}
+
+export interface GrantPermissionPayload {
+    username: string;
+    permission?: "viewer";
+}
+
+export interface UpdateVisibilityPayload {
+    visibility: FileVisibility;
+}
+
+export interface SharedFileItem {
+    id: number;
+    filename: string;
+    size: number;
+    owner_username: string;
+    visibility?: FileVisibility;
+    shared_at?: string;
+}
+
+/* ==========================================================================
+   3.6 Admin Audit Logs
+   ========================================================================== */
+
+export interface AuditLogEntry {
+    id: number;
+    user_id: number | null;
+    username: string;
+    action: string;
+    target_type: string;
+    target_id: number | null;
+    detail: string;
+    ip_addr: string;
+    status: string;
+    created_at: string;
+}
+
+export interface AuditLogsQuery {
+    page?: number;
+    limit?: number;
+    action?: string;
+    user_id?: number;
+}
+
+export interface AuditLogsData {
+    logs: AuditLogEntry[];
+    page: number;
+    limit: number;
+    total?: number;
+}

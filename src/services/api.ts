@@ -2,14 +2,22 @@ import type {
     AdminStats,
     AdminUsersData,
     ApiResponse,
+    AuditLogEntry,
+    AuditLogsData,
+    AuditLogsQuery,
     AuthCredentials,
     AuthUser,
     CreateFolderData,
     CreateFolderPayload,
+    FilePermissionEntry,
+    FilePermissionsData,
     FileTreeData,
+    FileVisibility,
     FolderContents,
+    GrantPermissionPayload,
     LoginData,
     RegisterData,
+    SharedFileItem,
     UpdateFilePayload,
     UpdateFolderPayload,
     UploadFileData,
@@ -373,5 +381,143 @@ export const adminApi = {
         return request<null>(`/api/admin/users/${userId}`, {
             method: "DELETE",
         });
+    },
+
+    async logs(
+        query: AuditLogsQuery = {},
+        signal?: AbortSignal
+    ): Promise<AuditLogsData> {
+        const params = new URLSearchParams();
+        const page = query.page ?? 1;
+        const limit = query.limit ?? 25;
+        params.set("page", String(page));
+        params.set("limit", String(limit));
+        if (query.action) params.set("action", query.action);
+        if (query.user_id !== undefined) {
+            params.set("user_id", String(query.user_id));
+        }
+
+        const raw = await request<
+            AuditLogsData | { items?: AuditLogEntry[]; total?: number } | AuditLogEntry[]
+        >(`/api/admin/logs?${params.toString()}`, { signal });
+
+        if (Array.isArray(raw)) {
+            return { logs: raw, page, limit };
+        }
+        const logs =
+            "logs" in raw && Array.isArray(raw.logs)
+                ? raw.logs
+                : "items" in raw && Array.isArray(raw.items)
+                  ? raw.items
+                  : [];
+        return {
+            logs,
+            page: "page" in raw && typeof raw.page === "number" ? raw.page : page,
+            limit:
+                "limit" in raw && typeof raw.limit === "number" ? raw.limit : limit,
+            total: typeof raw.total === "number" ? raw.total : undefined,
+        };
+    },
+};
+
+/* ==========================================================================
+   3.5 File Sharing ACL API
+   ========================================================================== */
+
+interface RawPermission {
+    user_id?: number;
+    grantee_user_id?: number;
+    id?: number;
+    username?: string;
+    grantee_username?: string;
+    permission?: string;
+    created_at?: string;
+}
+
+interface RawSharedFile {
+    id?: number;
+    file_id?: number;
+    filename?: string;
+    size?: number;
+    owner_username?: string;
+    owner?: string;
+    username?: string;
+    visibility?: FileVisibility;
+    shared_at?: string;
+    created_at?: string;
+}
+
+export const shareApi = {
+    async listPermissions(
+        fileId: number,
+        signal?: AbortSignal
+    ): Promise<FilePermissionsData> {
+        const raw = await request<
+            | { visibility?: FileVisibility; permissions?: RawPermission[] }
+            | RawPermission[]
+        >(`/api/files/${fileId}/permissions`, { signal });
+
+        const list = Array.isArray(raw)
+            ? raw
+            : Array.isArray(raw?.permissions)
+              ? raw.permissions
+              : [];
+
+        const permissions: FilePermissionEntry[] = list.map((entry) => ({
+            user_id: entry.user_id ?? entry.grantee_user_id ?? entry.id ?? 0,
+            username: entry.username ?? entry.grantee_username ?? "Unknown",
+            permission: entry.permission ?? "viewer",
+            created_at: entry.created_at,
+        }));
+
+        return {
+            visibility: Array.isArray(raw) ? undefined : raw?.visibility,
+            permissions,
+        };
+    },
+
+    grantPermission(fileId: number, payload: GrantPermissionPayload) {
+        return request<null>(`/api/files/${fileId}/permissions`, {
+            method: "POST",
+            body: {
+                username: payload.username,
+                permission: payload.permission ?? "viewer",
+            },
+        });
+    },
+
+    revokePermission(fileId: number, userId: number) {
+        return request<null>(`/api/files/${fileId}/permissions/${userId}`, {
+            method: "DELETE",
+        });
+    },
+
+    updateVisibility(fileId: number, visibility: FileVisibility) {
+        return request<null>(`/api/files/${fileId}/visibility`, {
+            method: "PATCH",
+            body: { visibility },
+        });
+    },
+
+    async sharedWithMe(signal?: AbortSignal): Promise<SharedFileItem[]> {
+        const raw = await request<
+            { files?: RawSharedFile[] } | RawSharedFile[]
+        >("/api/shared-with-me", { signal });
+
+        const list = Array.isArray(raw)
+            ? raw
+            : Array.isArray(raw?.files)
+              ? raw.files
+              : [];
+
+        return list.map((item) => ({
+            id: item.id ?? item.file_id ?? 0,
+            filename: item.filename ?? "Untitled",
+            size: item.size ?? 0,
+            owner_username:
+                item.owner_username ?? item.owner ?? item.username ?? "Unknown",
+            visibility: item.visibility,
+            shared_at: item.shared_at ?? item.created_at,
+        }));
     },
 };

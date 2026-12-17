@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import { ApiError, adminApi } from "@/services/api";
-import type { AdminStats, AdminUser } from "@/types/api";
+import type { AdminStats, AdminUser, AuditLogEntry } from "@/types/api";
 import {
     bytesToGbString,
     formatBytes,
@@ -28,6 +28,23 @@ const QUOTA_PRESETS = [
     { label: "Unlimited", gb: -1 },
 ];
 
+const AUDIT_ACTIONS = [
+    "",
+    "AUTH_LOGIN",
+    "AUTH_LOGOUT",
+    "FILE_UPLOAD",
+    "FILE_UPLOAD_REJECTED",
+    "FILE_DOWNLOAD",
+    "FILE_DELETE",
+    "SHARE_GRANT",
+    "SHARE_REVOKE",
+    "ADMIN_QUOTA_UPDATE",
+    "ADMIN_USER_DELETE",
+    "PKT_CHECKSUM_ERR",
+] as const;
+
+const LOGS_PAGE_SIZE = 25;
+
 function AdminView({
     currentUserId,
     refreshKey,
@@ -42,6 +59,14 @@ function AdminView({
 
     const [searchQuery, setSearchQuery] = useState("");
     const [autoRefresh, setAutoRefresh] = useState(false);
+
+    const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+    const [logsLoading, setLogsLoading] = useState(true);
+    const [logsError, setLogsError] = useState<string | null>(null);
+    const [logsPage, setLogsPage] = useState(1);
+    const [logsTotal, setLogsTotal] = useState<number | undefined>(undefined);
+    const [logActionFilter, setLogActionFilter] = useState("");
+    const [logUserIdInput, setLogUserIdInput] = useState("");
 
     const [modal, setModal] = useState<AdminModal>(null);
     const [quotaGbInput, setQuotaGbInput] = useState("");
@@ -76,6 +101,42 @@ function AdminView({
         [onUnauthorized]
     );
 
+    const loadLogs = useCallback(
+        async (signal?: AbortSignal, silent = false) => {
+            if (!silent) setLogsLoading(true);
+            setLogsError(null);
+            try {
+                const parsedUserId =
+                    logUserIdInput.trim() !== "" && Number.isFinite(Number(logUserIdInput))
+                        ? Number(logUserIdInput)
+                        : undefined;
+                const data = await adminApi.logs(
+                    {
+                        page: logsPage,
+                        limit: LOGS_PAGE_SIZE,
+                        action: logActionFilter || undefined,
+                        user_id: parsedUserId,
+                    },
+                    signal
+                );
+                setLogs(data.logs);
+                setLogsTotal(data.total);
+            } catch (err) {
+                if (err instanceof DOMException && err.name === "AbortError") return;
+                if (err instanceof ApiError && err.status === 401) {
+                    onUnauthorized();
+                    return;
+                }
+                setLogsError(
+                    getApiErrorMessage(err, "Failed to load audit logs.")
+                );
+            } finally {
+                if (!silent) setLogsLoading(false);
+            }
+        },
+        [logsPage, logActionFilter, logUserIdInput, onUnauthorized]
+    );
+
     useEffect(() => {
         const controller = new AbortController();
         loadAdminData(controller.signal);
@@ -83,12 +144,19 @@ function AdminView({
     }, [refreshKey, loadAdminData]);
 
     useEffect(() => {
+        const controller = new AbortController();
+        loadLogs(controller.signal);
+        return () => controller.abort();
+    }, [refreshKey, loadLogs]);
+
+    useEffect(() => {
         if (!autoRefresh) return;
         const interval = window.setInterval(() => {
             loadAdminData(undefined, true);
+            loadLogs(undefined, true);
         }, 5000);
         return () => window.clearInterval(interval);
-    }, [autoRefresh, loadAdminData]);
+    }, [autoRefresh, loadAdminData, loadLogs]);
 
     const normalizedQuery = searchQuery.trim().toLowerCase();
     const filteredUsers = useMemo(
@@ -402,14 +470,174 @@ function AdminView({
                 )}
             </div>
 
-            {/* Audit Logs Placeholder (pending backend endpoint) */}
-            <div className="surface-panel settings-card">
-                <h3 className="settings-card-title">Audit logs</h3>
-                <p className="text-muted" style={{ margin: 0, fontSize: "13.5px" }}>
-                    Audit log streaming (<code>GET /api/admin/logs</code>) is scheduled for the
-                    next backend update. Once enabled on the gateway, login, upload, quota, and
-                    deletion events will appear here.
-                </p>
+            {/* Live Audit Logs Table */}
+            <div>
+                <div
+                    className="admin-header-row"
+                    style={{ marginBottom: "12px" }}
+                >
+                    <p className="drive-section-label" style={{ margin: 0 }}>
+                        Audit logs{logsTotal !== undefined ? ` (${logsTotal})` : ""}
+                    </p>
+                    <div className="admin-logs-filters">
+                        <select
+                            className="input-field"
+                            style={{ width: "auto", minWidth: "170px" }}
+                            value={logActionFilter}
+                            onChange={(e) => {
+                                setLogActionFilter(e.target.value);
+                                setLogsPage(1);
+                            }}
+                            aria-label="Filter logs by action"
+                        >
+                            <option value="">All actions</option>
+                            {AUDIT_ACTIONS.filter(Boolean).map((act) => (
+                                <option key={act} value={act}>
+                                    {act}
+                                </option>
+                            ))}
+                        </select>
+                        <input
+                            type="number"
+                            min="1"
+                            className="input-field"
+                            style={{ width: "120px" }}
+                            placeholder="User ID"
+                            value={logUserIdInput}
+                            onChange={(e) => {
+                                setLogUserIdInput(e.target.value);
+                                setLogsPage(1);
+                            }}
+                            aria-label="Filter logs by user ID"
+                        />
+                        <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => loadLogs()}
+                        >
+                            Refresh logs
+                        </button>
+                    </div>
+                </div>
+
+                {logsError && (
+                    <div className="dash-alert is-error" role="alert" style={{ marginBottom: "12px" }}>
+                        <span>{logsError}</span>
+                        <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => loadLogs()}
+                        >
+                            Retry
+                        </button>
+                    </div>
+                )}
+
+                {logsLoading ? (
+                    <div className="drive-empty">
+                        <p className="drive-empty-title">Loading audit logs...</p>
+                    </div>
+                ) : logs.length === 0 ? (
+                    <div className="drive-empty">
+                        <p className="drive-empty-title">No audit logs matched</p>
+                    </div>
+                ) : (
+                    <>
+                        <div className="admin-table-wrap">
+                            <table className="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>User</th>
+                                        <th>Action</th>
+                                        <th>Target</th>
+                                        <th>Detail</th>
+                                        <th>IP</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {logs.map((log) => {
+                                        const isOk =
+                                            log.status.toUpperCase() === "SUCCESS" ||
+                                            log.status.toUpperCase() === "OK";
+                                        return (
+                                            <tr key={log.id}>
+                                                <td
+                                                    className="text-mono text-muted"
+                                                    style={{ fontSize: "12px", whiteSpace: "nowrap" }}
+                                                >
+                                                    {log.created_at}
+                                                </td>
+                                                <td>
+                                                    {log.username || (log.user_id ? `#${log.user_id}` : "—")}
+                                                </td>
+                                                <td>
+                                                    <span className="file-ext-badge">
+                                                        {log.action}
+                                                    </span>
+                                                </td>
+                                                <td className="text-mono" style={{ fontSize: "12px" }}>
+                                                    {log.target_type
+                                                        ? `${log.target_type}${
+                                                              log.target_id !== null
+                                                                  ? ` #${log.target_id}`
+                                                                  : ""
+                                                          }`
+                                                        : "—"}
+                                                </td>
+                                                <td style={{ maxWidth: "240px", wordBreak: "break-word" }}>
+                                                    {log.detail || "—"}
+                                                </td>
+                                                <td
+                                                    className="text-mono text-muted"
+                                                    style={{ fontSize: "12px", whiteSpace: "nowrap" }}
+                                                >
+                                                    {log.ip_addr || "—"}
+                                                </td>
+                                                <td>
+                                                    <span
+                                                        className={`status-dot ${
+                                                            isOk ? "status-success" : "status-error"
+                                                        }`}
+                                                    >
+                                                        {log.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div className="admin-pagination">
+                            <span>Page {logsPage}</span>
+                            <div className="admin-row-actions">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    disabled={logsPage <= 1}
+                                    onClick={() => setLogsPage((p) => Math.max(1, p - 1))}
+                                >
+                                    Previous
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    disabled={
+                                        logsTotal !== undefined
+                                            ? logsPage * LOGS_PAGE_SIZE >= logsTotal
+                                            : logs.length < LOGS_PAGE_SIZE
+                                    }
+                                    onClick={() => setLogsPage((p) => p + 1)}
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    </>
+                )}
             </div>
 
             {modal && (
