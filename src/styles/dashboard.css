@@ -24,9 +24,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 28px 10px;
-  background: transparent;
-  border-bottom: none;
+  padding: 14px 28px;
+  background: var(--surface-glass);
+  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .dashboard-topbar-title {
